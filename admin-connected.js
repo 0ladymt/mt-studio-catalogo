@@ -53,6 +53,16 @@
     return `${value < 0n ? "−" : ""}R$ ${(absolute / 100n).toLocaleString("pt-BR")},${String(absolute % 100n).padStart(2, "0")}`;
   };
   const size = bytes => Number(bytes).toLocaleString("pt-BR") + " bytes";
+  // Hash only bounded slices of the selected file. The resulting value is
+  // preparation metadata; verified/ready still require the trusted server verifier.
+  async function hashFileIncrementally(file, onProgress) {
+    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    let h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19], pending=new Uint8Array(0), total=0n;
+    const rotr=(x,n)=>(x>>>n)|(x<<(32-n)), compress=block=>{const w=new Uint32Array(64),v=new DataView(block.buffer,block.byteOffset,block.byteLength);for(let i=0;i<16;i++)w[i]=v.getUint32(i*4);for(let i=16;i<64;i++){const x=w[i-15],y=w[i-2],s0=rotr(x,7)^rotr(x,18)^(x>>>3),s1=rotr(y,17)^rotr(y,19)^(y>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0;}let[a,b,c,d,e,f,g,j]=h;for(let i=0;i<64;i++){const S1=rotr(e,6)^rotr(e,11)^rotr(e,25),ch=(e&f)^(~e&g),t1=(j+S1+ch+K[i]+w[i])>>>0,S0=rotr(a,2)^rotr(a,13)^rotr(a,22),maj=(a&b)^(a&c)^(b&c),t2=(S0+maj)>>>0;j=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;}h=h.map((x,i)=>(x+ [a,b,c,d,e,f,g,j][i])>>>0);};
+    const update=bytes=>{total+=BigInt(bytes.length);let data=pending.length?new Uint8Array(pending.length+bytes.length):bytes;if(pending.length){data.set(pending);data.set(bytes,pending.length);}const full=data.length-data.length%64;for(let i=0;i<full;i+=64)compress(data.subarray(i,i+64));pending=data.slice(full);};
+    const chunkSize=4*1024*1024; for(let offset=0;offset<file.size;offset+=chunkSize){update(new Uint8Array(await file.slice(offset,Math.min(offset+chunkSize,file.size)).arrayBuffer()));onProgress?.(Math.min(offset+chunkSize,file.size),file.size);}
+    const bitLength=total*8n, pad=new Uint8Array(((pending.length+1+8+63)&~63));pad.set(pending);pad[pending.length]=0x80;new DataView(pad.buffer).setBigUint64(pad.length-8,bitLength);for(let i=0;i<pad.length;i+=64)compress(pad.subarray(i,i+64));return h.map(x=>x.toString(16).padStart(8,"0")).join("");
+  }
   const readMultipartState = () => { try { const value = JSON.parse(localStorage.getItem(multipartStateKey) || "{}"); return value && typeof value === "object" ? value : {}; } catch { return {}; } };
   const writeMultipartState = value => localStorage.setItem(multipartStateKey, JSON.stringify(value));
   const rememberMultipart = (fileId, value) => { const state = readMultipartState(); if (value) state[fileId] = value; else delete state[fileId]; writeMultipartState(state); };
@@ -621,7 +631,7 @@
     const form = el("form", "mt-admin-detail-form mt-admin-media-form");
     form.noValidate = true;
     form.innerHTML = `<h6>${media ? "EDITAR MÍDIA." : "REGISTRAR MÍDIA."}</h6>
-      ${media ? "" : '<label class="admin-description">Caminho interno<input name="storageKey" required minlength="10" maxlength="500" autocomplete="off" placeholder="products/produto/media/capa.webp"></label>'}
+      ${media ? "" : '<label class="admin-description">Imagem<input name="sourceFile" type="file" accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif" required></label><p class="mt-admin-form-note">A chave privada será criada automaticamente pelo servidor.</p>'}
       <label class="admin-description">Texto alternativo<input name="altText" required minlength="2" maxlength="240"></label>
       <label>Ordem<input name="sortOrder" type="number" required min="0" max="100000" step="1"></label>
       <p class="mt-admin-form-note">Somente metadados são registrados. Nenhuma imagem é enviada por este formulário.</p>
@@ -630,8 +640,11 @@
       form.elements.altText.value = media.altText;
       form.elements.sortOrder.value = String(media.sortOrder);
     } else {
-      form.elements.storageKey.placeholder = `products/${product.id}/media/capa.webp`;
       form.elements.sortOrder.value = "0";
+      form.elements.sourceFile.addEventListener("change", () => {
+        const selected = form.elements.sourceFile.files?.[0];
+        if (selected && !/\.(?:jpe?g|png|webp|avif)$/iu.test(selected.name)) { form.elements.sourceFile.value = ""; detailStatus("Selecione uma imagem JPG, PNG, WebP ou AVIF.", "error"); }
+      });
     }
     form.querySelector("[data-cancel]").addEventListener("click", onCancel);
     form.addEventListener("submit", async event => {
@@ -642,7 +655,7 @@
         altText: String(values.get("altText") || "").normalize("NFKC").trim().replace(/\s+/gu, " "),
         sortOrder: Number(values.get("sortOrder")),
       };
-      if (!media) input.storageKey = String(values.get("storageKey") || "").normalize("NFKC").trim();
+      if (!media) { const selected = form.elements.sourceFile.files?.[0]; if (!selected) { detailStatus("Selecione uma imagem.", "error"); return; } input.sourceName = selected.name; }
       const submit = form.querySelector('button[type="submit"]');
       submit.disabled = true; detailStatus("Salvando mídia…");
       try {
@@ -657,7 +670,7 @@
     const form = el("form", "mt-admin-detail-form mt-admin-file-form");
     form.noValidate = true;
     form.innerHTML = `<h6>${file ? "EDITAR METADADOS DO ARQUIVO." : "REGISTRAR ARQUIVO PRIVADO."}</h6>
-      ${file ? "" : '<label class="admin-description">Chave privada de armazenamento<input name="storageKey" required minlength="10" maxlength="700" autocomplete="off" placeholder="products/produto/versions/1/files/pack.zip"></label>'}
+      ${file ? "" : '<label class="admin-description">Arquivo ZIP<input name="sourceFile" type="file" accept=".zip,application/zip" required></label><p class="mt-admin-form-note">A chave privada será criada automaticamente pelo servidor.</p>'}
       <label>Nome apresentado<input name="displayName" required minlength="2" maxlength="240"></label>
       <label>Tipo MIME<input name="mimeType" required minlength="3" maxlength="150" placeholder="application/zip"></label>
       <label>Tamanho em bytes<input name="sizeBytes" type="number" required min="1" max="9007199254740991" step="1"></label>
@@ -668,8 +681,20 @@
     if (file) {
       for (const key of ["displayName", "mimeType", "sizeBytes", "checksumSha256", "sortOrder"]) form.elements[key].value = String(file[key]);
     } else {
-      form.elements.storageKey.placeholder = `products/${product.id}/versions/${version.id}/files/pack.zip`;
       form.elements.sortOrder.value = "0";
+      form.elements.sourceFile.addEventListener("change", async () => {
+        const selected = form.elements.sourceFile.files?.[0]; if (!selected) return;
+        form.elements.displayName.value = selected.name;
+        form.elements.mimeType.value = selected.type || "application/zip";
+        form.elements.sizeBytes.value = String(selected.size);
+        detailStatus("Calculando SHA-256 do arquivo selecionado…");
+        try {
+          form.elements.checksumSha256.value = await hashFileIncrementally(selected, (done, total) => {
+            detailStatus(`Calculando SHA-256… ${Math.round(done / total * 100)}%`);
+          });
+          detailStatus("Arquivo selecionado. O registro continuará como somente metadados até o upload e a verificação confiável.", "success");
+        } catch { detailStatus("Não foi possível calcular o SHA-256 local do arquivo.", "error"); }
+      });
     }
     form.querySelector("[data-cancel]").addEventListener("click", onCancel);
     form.addEventListener("submit", async event => {
@@ -683,7 +708,7 @@
         checksumSha256: String(values.get("checksumSha256") || "").trim().toLowerCase(),
         sortOrder: Number(values.get("sortOrder")),
       };
-      if (!file) input.storageKey = String(values.get("storageKey") || "").normalize("NFKC").trim();
+      if (!file) { const selected = form.elements.sourceFile.files?.[0]; if (!selected) { detailStatus("Selecione um arquivo ZIP.", "error"); return; } input.sourceName = selected.name; input.displayName = selected.name; input.sizeBytes = selected.size; }
       const submit = form.querySelector('button[type="submit"]');
       submit.disabled = true; detailStatus("Salvando metadados do arquivo…");
       try {
@@ -703,7 +728,7 @@
       add.addEventListener("click", () => {
         const old = manager.querySelector(".mt-admin-media-form"); if (old) old.remove();
         const form = mediaForm(product, null, productTrigger, () => { form.remove(); detailStatus("Cadastro de mídia cancelado."); add.focus(); });
-        heading.after(form); form.elements.storageKey.focus();
+        heading.after(form); form.elements.sourceFile.focus();
       });
       heading.append(add);
     }
@@ -750,7 +775,7 @@
       add.addEventListener("click", () => {
         const old = card.querySelector(".mt-admin-file-form"); if (old) old.remove();
         const form = fileForm(product, version, null, productTrigger, () => { form.remove(); detailStatus("Cadastro de arquivo cancelado."); add.focus(); });
-        heading.after(form); form.elements.storageKey.focus();
+        heading.after(form); form.elements.sourceFile.focus();
       }); heading.append(add);
     }
     card.append(heading);
