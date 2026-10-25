@@ -569,6 +569,49 @@
       const state = document.createElement("span"); state.textContent = orderStatusLabels[order.status] || order.status;
       const total = document.createElement("span"); total.textContent = formatMoney(order.totalCents);
       head.append(title, state, total); card.append(head);
+      if (order.status === "pending_payment") {
+        const paymentBox = document.createElement("div");
+        paymentBox.className = "mt-order-history__payment";
+        const payButton = document.createElement("button");
+        payButton.type = "button";
+        payButton.className = "mt-button";
+        payButton.textContent = "Pagar com Pix";
+        const paymentStatus = document.createElement("p");
+        paymentStatus.className = "mt-auth-status";
+        paymentStatus.setAttribute("role", "status");
+        paymentStatus.setAttribute("aria-live", "polite");
+        paymentBox.append(payButton, paymentStatus);
+        card.append(paymentBox);
+        payButton.addEventListener("click", async () => {
+          payButton.disabled = true;
+          paymentStatus.textContent = "Consultando cobrança Pix…";
+          try {
+            let paymentResponse = await api(`/api/orders/${order.id}/payment`);
+            let payment = paymentResponse.response.ok ? paymentResponse.body.payment : null;
+            if (!payment || ["expired", "failed", "cancelled"].includes(payment.status)) {
+              paymentStatus.textContent = "Gerando uma nova cobrança Pix…";
+              const created = await api(`/api/orders/${order.id}/pix`, { method: "POST", data: { requestId: crypto.randomUUID() } });
+              if (!created.response.ok) throw new Error(created.body.error || "pix_failed");
+              payment = created.body.payment;
+            }
+            if (!payment) throw new Error("payment_unavailable");
+            paymentBox.querySelector(".mt-order-history__pix")?.remove();
+            const pix = document.createElement("div");
+            pix.className = "mt-order-history__pix";
+            const label = document.createElement("strong"); label.textContent = "PAGUE COM PIX";
+            const code = document.createElement("textarea"); code.readOnly = true; code.rows = 3; code.value = payment.qrCode || ""; code.setAttribute("aria-label", "Pix copia e cola");
+            const copy = document.createElement("button"); copy.type = "button"; copy.className = "mt-button mt-button--outline"; copy.textContent = "Copiar código Pix"; copy.disabled = !code.value;
+            copy.addEventListener("click", async () => { if (!code.value) return; await navigator.clipboard.writeText(code.value); copy.textContent = "Código copiado"; setTimeout(() => { copy.textContent = "Copiar código Pix"; }, 1800); });
+            const expiry = document.createElement("small"); expiry.textContent = payment.expiresAt ? `Válido até ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(payment.expiresAt))}.` : "";
+            pix.append(label, code, copy, expiry);
+            if (payment.qrCodeBase64) { const qr = document.createElement("img"); qr.alt = "QR Code Pix do pedido"; qr.src = `data:image/png;base64,${payment.qrCodeBase64}`; pix.prepend(qr); }
+            paymentBox.append(pix);
+            paymentStatus.textContent = "Pix disponível. O pedido permanece pendente até a confirmação do pagamento.";
+          } catch (error) {
+            paymentStatus.textContent = error.message === "payment_not_found" ? "Não foi possível gerar o Pix agora." : "Não foi possível carregar o Pix deste pedido.";
+          } finally { payButton.disabled = false; }
+        });
+      }
       for (const item of order.items || []) {
         const itemBox = document.createElement("div"); itemBox.className = "mt-order-history__item";
         const copy = document.createElement("div"); const name = document.createElement("strong"); name.textContent = item.name;
