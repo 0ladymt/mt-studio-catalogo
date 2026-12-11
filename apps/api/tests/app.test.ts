@@ -61,7 +61,15 @@ describe("MT Studio API foundation", () => {
   it("exposes a public health endpoint", async () => {
     const response = await createApp(gateway(), environment).request("/api/health");
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ status: "ok" });
+    await expect(response.json()).resolves.toMatchObject({ status: "ok", buildId: expect.any(String) });
+  });
+
+  it("signs active product media keys with nested filenames like the public storefront", async () => {
+    const mediaUploads = { getPublicMedia: vi.fn(async () => ({ objectKey: "products/product-1/media/cover/pack.png", altText: "Capa" })) } as any;
+    const storage = { createPresignedGet: vi.fn(async () => ({ url: "https://storage.test/signed", expiresAt: "2026-12-11T20:00:00.000Z" })) } as any;
+    const response = await createApp(gateway(), environment, undefined, storage, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, mediaUploads).request("/api/media/11111111-1111-4111-8111-111111111111/url");
+    expect(response.status).toBe(200);
+    expect(storage.createPresignedGet).toHaveBeenCalledWith(expect.objectContaining({ objectKey: "products/product-1/media/cover/pack.png" }));
   });
 
   it("rejects a missing session", async () => {

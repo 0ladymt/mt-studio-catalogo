@@ -100,7 +100,7 @@ export function createApp(
     return objectStorage.handleLocalMultipartRequest(context.req.raw);
   });
 
-  app.get("/api/health", (context) => context.json({ status: "ok" }));
+  app.get("/api/health", (context) => context.json({ status: "ok", buildId: environment.BUILD_ID ?? "unknown" }));
 
   app.get("/api/store/products",async c=>{try{const products=await commerce.listStoreProducts();if(!objectStorage.createPresignedGet)return c.json({products});const signed=await Promise.all(products.map(async p=>{if(!p.coverKey||!p.coverKey.startsWith("products/")||p.coverKey.split("/")[2]!=="media")return p;const ext=p.coverKey.toLowerCase().split(".").pop();const contentType=ext==="png"?"image/png":ext==="webp"?"image/webp":ext==="avif"?"image/avif":"image/jpeg";const url=await objectStorage.createPresignedGet!({objectKey:p.coverKey,displayName:"media",contentType,contentDisposition:"inline",expiresAt:new Date(Date.now()+120_000)});return {...p,coverKey:url.url};}));return c.json({products:signed});}catch(e){return commerceErrorResponse(c,e);}});
   app.get("/api/cart",authenticate(sessions),async c=>{try{return c.json({cart:await commerce.getCart(c.get("user").id)});}catch(e){return commerceErrorResponse(c,e);}});
@@ -202,6 +202,22 @@ export function createApp(
     if (!input.success) return context.json({ error: "invalid_product_query" }, 400);
     try {
       const page = await adminGateway.listProducts(input.data);
+      const signCover = objectStorage.createPresignedGet;
+      if (signCover && mediaUploads.getPublicMedia) {
+        const items = await Promise.all(page.items.map(async product => {
+          if (!product.coverMediaId) return product;
+          try {
+            const media = await mediaUploads.getPublicMedia(product.coverMediaId);
+            const prefix = `products/${product.id}/media/`;
+            if (!media || !media.objectKey.startsWith(prefix)) return { ...product, coverUrl: null };
+            const ext = media.objectKey.toLowerCase().split(".").pop();
+            const contentType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : ext === "avif" ? "image/avif" : "image/jpeg";
+            const signed = await signCover({ objectKey: media.objectKey, displayName: "media", contentType, contentDisposition: "inline", expiresAt: new Date(Date.now() + 120_000) });
+            return { ...product, coverUrl: signed.url };
+          } catch { return { ...product, coverUrl: null }; }
+        }));
+        return context.json({ items, total: page.total, ...input.data });
+      }
       return context.json({ ...page, ...input.data });
     } catch (error) {
       return adminErrorResponse(context, error);
@@ -420,7 +436,7 @@ export function createApp(
   });
   app.get("/api/media/:id/url", async c=>{
     const id=identifierSchema.safeParse(c.req.param("id")); if(!id.success||!objectStorage.createPresignedGet)return c.json({error:"media_not_found"},404);
-    try{const media=await mediaUploads.getPublicMedia(id.data); if(!media||!media.objectKey.startsWith("products/"))return c.json({error:"media_not_found"},404); const parts=media.objectKey.split("/"); if(parts.length!==4||parts[0]!=="products"||parts[2]!=="media")return c.json({error:"media_not_found"},404); const ext=media.objectKey.toLowerCase().split(".").pop(); const contentType=ext==="png"?"image/png":ext==="webp"?"image/webp":ext==="avif"?"image/avif":"image/jpeg"; const signed=await objectStorage.createPresignedGet({objectKey:media.objectKey,displayName:"media",contentType,contentDisposition:"inline",expiresAt:new Date(Date.now()+120_000)}); return c.json({url:signed.url,expiresAt:signed.expiresAt,altText:media.altText});}catch(e){return adminErrorResponse(c,e);}
+    try{const media=await mediaUploads.getPublicMedia(id.data); if(!media||!media.objectKey.startsWith("products/"))return c.json({error:"media_not_found"},404); const parts=media.objectKey.split("/"); if(parts.length<4||parts[0]!=="products"||parts[2]!=="media")return c.json({error:"media_not_found"},404); const ext=media.objectKey.toLowerCase().split(".").pop(); const contentType=ext==="png"?"image/png":ext==="webp"?"image/webp":ext==="avif"?"image/avif":"image/jpeg"; const signed=await objectStorage.createPresignedGet({objectKey:media.objectKey,displayName:"media",contentType,contentDisposition:"inline",expiresAt:new Date(Date.now()+120_000)}); return c.json({url:signed.url,expiresAt:signed.expiresAt,altText:media.altText});}catch(e){return adminErrorResponse(c,e);}
   });
   app.post("/api/admin/products/:id/media",protectMutation(environment),requireStaff(sessions,adminGateway,["catalog:write"]),async c=>{const id=identifierSchema.safeParse(c.req.param("id")),raw=await safeJson(c),i=mediaInputSchema.safeParse(raw),registration=mediaRegistrationSchema.safeParse(raw);if(!id.success||(!i.success&&!registration.success))return c.json({error:"invalid_media_data"},400);try{const input=i.success?i.data:(()=>{const r=registration.data!;if(!/\.(?:jpe?g|png|webp|avif)$/iu.test(r.sourceName))throw new AdminOperationError("invalid_media_file");return{storageKey:`products/${id.data}/media/${storageName(r.sourceName,"cover.webp","media")}`,altText:r.altText,sortOrder:r.sortOrder};})();return c.json({media:await adminGateway.createMedia(c.get("user").id,randomUUID(),id.data,input)},201);}catch(e){return adminErrorResponse(c,e);}});
   app.patch("/api/admin/media/:id",protectMutation(environment),requireStaff(sessions,adminGateway,["catalog:write"]),async c=>{const id=identifierSchema.safeParse(c.req.param("id")),i=mediaUpdateSchema.safeParse(await safeJson(c));if(!id.success||!i.success)return c.json({error:"invalid_media_data"},400);try{return c.json({media:await adminGateway.updateMedia(c.get("user").id,randomUUID(),id.data,i.data)});}catch(e){return adminErrorResponse(c,e);}});

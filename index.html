@@ -852,21 +852,29 @@
       </section>
 
       <section id="page-admin" class="page">
+        <div class="mt-admin-app">
+          <header class="mt-admin-topbar"><div class="mt-admin-topbar__brand"><img src="assets/brand/signature.svg" alt="MT Studio"><div><span class="mt-overline">Área restrita</span><h1>Painel administrativo</h1></div></div><a class="mt-admin-store-link" href="#loja" data-page-link="loja">Voltar à loja <span aria-hidden="true">↗</span></a></header>
         <div class="mt-shell mt-admin">
-          <span class="mt-overline">Gestão da vitrine</span>
-          <h2>PAINEL ADMINISTRATIVO.</h2>
           <div id="adminAccessState" class="mt-admin-access" role="status" aria-live="polite">
             <strong>Verificando acesso administrativo…</strong>
             <p>Aguarde enquanto confirmamos sua sessão e permissões.</p>
           </div>
           <div id="adminAuthorizedContent" hidden>
           <nav class="mt-admin-nav" aria-label="Navegação administrativa" role="tablist">
-            <button id="admin-view-overview" type="button" class="is-active" data-admin-view="overview" role="tab" aria-selected="true" aria-controls="admin-panel-overview"><svg class="mt-admin-nav-icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg>Visão geral</button>
-            <button id="admin-view-products" type="button" data-admin-view="products" role="tab" aria-selected="false" aria-controls="admin-panel-products" tabindex="-1"><svg class="mt-admin-nav-icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4.5 7.5 7.5 4 7.5-4M12 12v9"/></svg>Produtos</button>
-            <button id="admin-view-orders" type="button" data-admin-view="orders" role="tab" aria-selected="false" aria-controls="admin-panel-orders" tabindex="-1"><svg class="mt-admin-nav-icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 5h2l2 11h9l2-8H7"/><circle cx="10" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg>Pedidos</button>
-            <button id="admin-view-customers" type="button" data-admin-view="customers" role="tab" aria-selected="false" aria-controls="admin-panel-customers" tabindex="-1"><svg class="mt-admin-nav-icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M16 14.5a5 5 0 0 1 4.5 5.5"/></svg>Clientes</button>
-            <button id="admin-view-commissions" type="button" data-admin-view="commissions" role="tab" aria-selected="false" aria-controls="admin-panel-commissions" tabindex="-1"><svg class="mt-admin-nav-icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg>Encomendas</button>
-            <span class="mt-admin-sidebar-note">Equipe autorizada</span>
+            <span class="mt-admin-nav-label">Principal</span>
+            <button id="admin-view-overview" type="button" class="is-active" data-admin-view="overview" role="tab" aria-selected="true" aria-controls="admin-panel-overview"><span class="mt-admin-nav-symbol">⌂</span>Visão geral</button>
+            <span class="mt-admin-nav-label">Comercial</span>
+            <button id="admin-view-products" type="button" data-admin-view="products" role="tab" aria-selected="false" aria-controls="admin-panel-products" tabindex="-1"><span class="mt-admin-nav-symbol">◇</span>Produtos</button>
+            <button type="button" data-admin-view="categories" role="tab" aria-selected="false" aria-controls="admin-panel-products" tabindex="-1"><span class="mt-admin-nav-symbol">▤</span>Categorias</button>
+            <button id="admin-view-orders" type="button" data-admin-view="orders" role="tab" aria-selected="false" aria-controls="admin-panel-orders" tabindex="-1"><span class="mt-admin-nav-symbol">◫</span>Pedidos</button>
+            <button id="admin-view-customers" type="button" data-admin-view="customers" role="tab" aria-selected="false" aria-controls="admin-panel-customers" tabindex="-1"><span class="mt-admin-nav-symbol">◎</span>Clientes</button>
+            <button type="button" disabled aria-disabled="true"><span class="mt-admin-nav-symbol">◇</span>Promoções <small>Em breve</small></button>
+            <span class="mt-admin-nav-label">Gestão</span>
+            <button id="admin-view-commissions" type="button" data-admin-view="commissions" role="tab" aria-selected="false" aria-controls="admin-panel-commissions" tabindex="-1"><span class="mt-admin-nav-symbol">□</span>Encomendas</button>
+            <button type="button" disabled aria-disabled="true"><span class="mt-admin-nav-symbol">▥</span>Relatórios <small>Em breve</small></button>
+            <button type="button" disabled aria-disabled="true"><span class="mt-admin-nav-symbol">≡</span>Histórico <small>Em breve</small></button>
+            <button type="button" disabled aria-disabled="true"><span class="mt-admin-nav-symbol">⚙</span>Configurações <small>Em breve</small></button>
+            <span class="mt-admin-sidebar-note">Equipe autorizada · <span id="adminRoleLabel">Equipe</span></span>
           </nav>
           <section id="admin-panel-overview" class="mt-admin-view is-active" data-admin-panel="overview" role="tabpanel" aria-labelledby="admin-view-overview">
             <div class="mt-admin-overview-copy"><span class="mt-overline">Operação comercial</span><h3>VISÃO GERAL.</h3><p>Indicadores carregados do catálogo conectado. Nenhum número é estimado.</p></div>
@@ -877,7 +885,7 @@
             </div>
           </section>
           <section id="admin-panel-products" class="mt-admin-view" data-admin-panel="products" role="tabpanel" aria-labelledby="admin-view-products" hidden>
-          <div class="mt-admin-products-hero"><div><span class="mt-overline">Gestão da vitrine</span><h3>Produtos comerciais</h3><p>Gerencie seus produtos, crie novos conteúdos e mantenha sua vitrine atualizada.</p></div><div class="mt-admin-products-hero__actions"><button id="adminManageCategories" type="button">Gerenciar categorias</button><button id="adminNewProduct" type="button" hidden>Novo produto</button></div></div>
+          <div class="mt-admin-products-hero"><div><span class="mt-overline" id="adminCatalogEyebrow">Gestão da vitrine</span><h3 id="adminCatalogTitle">Produtos comerciais</h3><p id="adminCatalogIntro">Gerencie seus produtos, crie novos conteúdos e mantenha sua vitrine atualizada.</p></div><div class="mt-admin-products-hero__actions"><button id="adminManageCategories" type="button">Gerenciar categorias</button><button id="adminNewProduct" type="button" hidden>Novo produto</button></div></div>
           <section class="mt-admin-connected" aria-labelledby="adminConnectedTitle">
             <div class="mt-admin-list-head">
               <span class="mt-overline">Banco comercial</span>
@@ -903,9 +911,9 @@
                 <p id="adminCategoryStatus" role="status" aria-live="polite"></p>
                 <div id="adminDatabaseCategories" class="mt-admin-read-list"></div>
                 <div class="mt-admin-read-heading mt-admin-product-heading"><h4>Produtos comerciais</h4></div>
-                <div class="mt-admin-product-filters"><label>Pesquisar produtos<input id="adminProductSearch" type="search" placeholder="Nome do produto" autocomplete="off"></label><label class="mt-admin-status-field">Estado<select id="adminProductStatusFilter" class="mt-admin-native-select" tabindex="-1" aria-hidden="true"><option value="all">Todos</option><option value="draft">Rascunho</option><option value="published">Publicado</option><option value="unpublished">Despublicado</option><option value="archived">Arquivado</option></select><button id="adminProductStatusTrigger" class="mt-admin-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">Todos <span aria-hidden="true">⌄</span></button><div id="adminProductStatusMenu" class="mt-admin-select-menu" role="listbox" aria-label="Filtrar por estado" hidden><button type="button" role="option" data-status-value="all" aria-selected="true">Todos</button><button type="button" role="option" data-status-value="draft" aria-selected="false">Rascunho</button><button type="button" role="option" data-status-value="published" aria-selected="false">Publicado</button><button type="button" role="option" data-status-value="unpublished" aria-selected="false">Despublicado</button><button type="button" role="option" data-status-value="archived" aria-selected="false">Arquivado</button></div></label><label>Categoria<select id="adminProductCategoryFilter"><option value="all">Todas as categorias</option></select></label></div>
+                <div class="mt-admin-product-filters"><label>Pesquisar produtos<input id="adminProductSearch" type="search" placeholder="Nome do produto" autocomplete="off"></label><label class="mt-admin-status-field">Estado<select id="adminProductStatusFilter" class="mt-admin-native-select" tabindex="-1" aria-hidden="true"><option value="all">Todos</option><option value="draft">Rascunho</option><option value="published">Publicado</option><option value="unpublished">Despublicado</option><option value="archived">Arquivado</option></select><button id="adminProductStatusTrigger" class="mt-admin-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">Todos <span aria-hidden="true">⌄</span></button><div id="adminProductStatusMenu" class="mt-admin-select-menu" role="listbox" aria-label="Filtrar por estado" hidden><button type="button" role="option" data-status-value="all" aria-selected="true">Todos</button><button type="button" role="option" data-status-value="draft" aria-selected="false">Rascunho</button><button type="button" role="option" data-status-value="published" aria-selected="false">Publicado</button><button type="button" role="option" data-status-value="unpublished" aria-selected="false">Despublicado</button><button type="button" role="option" data-status-value="archived" aria-selected="false">Arquivado</button></div></label><label>Categoria<select id="adminProductCategoryFilter"><option value="all">Todas as categorias</option></select></label><label>Classificação<select id="adminProductTestFilter"><option value="commercial">Comerciais</option><option value="all">Todos</option><option value="test">Somente testes</option></select></label><div class="mt-admin-view-toggle" role="group" aria-label="Modo de visualização"><button id="adminProductGridView" type="button" aria-pressed="true">Grade</button><button id="adminProductTableView" type="button" aria-pressed="false">Tabela</button></div></div>
                 <form id="adminProductForm" class="mt-admin-product-form" hidden novalidate>
-                  <h5 id="adminProductFormTitle">NOVO PRODUTO EM RASCUNHO.</h5>
+                  <nav id="adminEditorSteps" class="mt-admin-editor-steps" aria-label="Etapas do produto"><button type="button" class="is-active" data-editor-step="1">1 Informações</button><button type="button" data-editor-step="2">2 Imagens</button><button type="button" data-editor-step="3">3 Arquivos</button><button type="button" data-editor-step="4">4 Preço</button><button type="button" data-editor-step="5">5 Revisão</button></nav><p id="adminEditorStepStatus" class="mt-admin-form-note" role="status" aria-live="polite"></p><h5 id="adminProductFormTitle">NOVO PRODUTO EM RASCUNHO.</h5>
                   <p class="mt-admin-form-note">Produtos novos são criados exclusivamente como rascunho.</p>
                   <label>Nome<input name="name" required minlength="2" maxlength="120" /></label>
                   <label class="admin-description">Categoria<select name="categoryId" required></select></label>
@@ -1011,6 +1019,7 @@
           <div id="mtDraftProducts" class="mt-drafts"></div>
           </section>
           </div>
+        </div>
         </div>
       </section>
       <section id="page-projetos" class="page projects-page">
@@ -1192,7 +1201,7 @@
     <script src="background-composition.js?v=20261006-global-surface" defer></script>
     <script src="intro.js?v=20261005-intro-tag-painted" defer></script>
     <script src="mt-store-drafts.js?v=20261005-loja-slots" defer></script>
-    <script src="admin-connected.js?v=20261026-admin-refinement" defer></script>
+    <script src="admin-connected.js?v=20261211-cover-diagnostic-1" defer></script>
     <script src="commerce-ui.js?v=20261026-commerce-flow" defer></script>
     <script type="module" src="app.js?v=20261004-grupo7d"></script>
   </body>

@@ -12,8 +12,21 @@ export function requireStaff(
   required: readonly StaffPermission[] = ["admin:access"],
 ) {
   return async (context: Context<{ Variables: StaffVariables }>, next: Next) => {
-    const session = await sessions.resolve(context);
-    if (!session) return context.json({ error: "authentication_required" }, 401);
+    const diagnostic = context.req.path === "/api/admin/access";
+    const origin = context.req.header("origin") || "none";
+    const hasAccessCookie = /(?:^|;\s*)mt_access=/u.test(context.req.header("cookie") || "");
+    const hasRefreshCookie = /(?:^|;\s*)mt_refresh=/u.test(context.req.header("cookie") || "");
+    let session: Awaited<ReturnType<SessionManager["resolve"]>>;
+    try {
+      session = await sessions.resolve(context);
+    } catch (error) {
+      if (diagnostic) console.error(`[admin-access] status=503 origin=${origin} access_cookie=${hasAccessCookie} refresh_cookie=${hasRefreshCookie} failure=${error instanceof Error ? error.name : "unknown"}`);
+      return context.json({ error: "admin_authorization_unavailable" }, 503);
+    }
+    if (!session) {
+      if (diagnostic) console.warn(`[admin-access] status=401 origin=${origin} access_cookie=${hasAccessCookie} refresh_cookie=${hasRefreshCookie}`);
+      return context.json({ error: "authentication_required" }, 401);
+    }
 
     try {
       const staff = await admin.getStaffMember(session.user.id);
@@ -23,8 +36,10 @@ export function requireStaff(
       context.set("accessToken", session.accessToken);
       context.set("user", session.user);
       context.set("staff", staff);
+      if (diagnostic) console.info(`[admin-access] status=200 origin=${origin} access_cookie=${hasAccessCookie} refresh_cookie=${hasRefreshCookie}`);
       await next();
-    } catch {
+    } catch (error) {
+      if (diagnostic) console.error(`[admin-access] status=503 origin=${origin} access_cookie=${hasAccessCookie} refresh_cookie=${hasRefreshCookie} failure=${error instanceof Error ? error.name : "unknown"}`);
       return context.json({ error: "admin_authorization_unavailable" }, 503);
     }
   };

@@ -10,6 +10,7 @@ for (const file of [
   "mt-store-drafts.js",
   "catalogo-data.js",
   "projetos-data.js",
+  "admin-connected.js",
 ]) {
   const result = spawnSync(process.execPath, ["--check", file], {
     encoding: "utf8",
@@ -17,6 +18,11 @@ for (const file of [
   if (result.status !== 0)
     failures.push(file + ": erro de sintaxe\n" + result.stderr);
 }
+const adminSource = readFileSync("admin-connected.js", "utf8");
+const metaDeclaration = adminSource.indexOf('const meta = el("div", "mt-admin-product-card__meta")');
+const testBadge = adminSource.indexOf('if (product.isTest) meta.append');
+if (metaDeclaration < 0 || testBadge < metaDeclaration)
+  failures.push("renderProducts deve criar o container meta antes de adicionar a marca de produto de teste.");
 const html = readFileSync("index.html", "utf8");
 for (const id of [
   "page-home",

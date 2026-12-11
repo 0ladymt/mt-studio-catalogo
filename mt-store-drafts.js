@@ -109,12 +109,12 @@
       shopFilters.querySelectorAll("[data-shop-category]").forEach(button=>button.setAttribute("aria-pressed",String(!button.dataset.shopCategory)));
     }
     const filtered=visible.filter(p=>!categoryFilter||({Uniformes:"Packs", "Acessórios":"Variados"}[p.category] || p.category)===categoryFilter).sort((a,b)=>Number(b.featured)-Number(a.featured));
-    loading.hidden = true;
-    shopFilters.hidden = !storageReadable || !visible.length;
-    emptyCollection.hidden = !storageReadable || visible.length > 0;
-    noResults.hidden = !storageReadable || !visible.length || filtered.length > 0;
-    loadError.hidden = storageReadable;
-    productCount.textContent = !storageReadable
+    if (loading) loading.hidden = true;
+    if (shopFilters) shopFilters.hidden = !storageReadable || !visible.length;
+    if (emptyCollection) emptyCollection.hidden = !storageReadable || visible.length > 0;
+    if (noResults) noResults.hidden = !storageReadable || !visible.length || filtered.length > 0;
+    if (loadError) loadError.hidden = storageReadable;
+    if (productCount) productCount.textContent = !storageReadable
       ? "Vitrine indisponível no momento"
       : visible.length
         ? `${filtered.length} ${filtered.length===1?"produto na prévia local":"produtos na prévia local"}`

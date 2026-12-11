@@ -22,10 +22,18 @@
   const productStatusTrigger = document.getElementById("adminProductStatusTrigger");
   const productStatusMenu = document.getElementById("adminProductStatusMenu");
   const productCategoryFilter = document.getElementById("adminProductCategoryFilter");
+  const productTestFilter = document.getElementById("adminProductTestFilter");
+  const productGridView = document.getElementById("adminProductGridView");
+  const productTableView = document.getElementById("adminProductTableView");
   const catalogColumn = document.getElementById("adminCatalogColumn");
   const manageCategories = document.getElementById("adminManageCategories");
   const backToProducts = document.getElementById("adminBackToProducts");
   const overviewCards = document.getElementById("adminOverviewCards");
+  const editorSteps = document.getElementById("adminEditorSteps");
+  const editorStepStatus = document.getElementById("adminEditorStepStatus");
+  const catalogEyebrow = document.getElementById("adminCatalogEyebrow");
+  const catalogTitle = document.getElementById("adminCatalogTitle");
+  const catalogIntro = document.getElementById("adminCatalogIntro");
   const adminNav = [...document.querySelectorAll("[data-admin-view]")];
   const adminPanels = [...document.querySelectorAll("[data-admin-panel]")];
   if (!state || !content || !summary || !categoriesNode || !productsNode || !detailNode || !categoryForm || !categoryStatus || !newCategory || !cancelCategory || !productForm || !productStatus || !newProduct || !cancelProduct) return;
@@ -38,6 +46,23 @@
   let activeAccess = null;
   let connectedCategoryTotal = 0;
   let connectedProductTotal = 0;
+  let productView = "grid";
+  let editorStep = 1;
+  function setEditorStep(step) {
+    const next = Math.max(1, Math.min(5, Number(step) || 1));
+    if (next > 1 && !productForm.dataset.productId) {
+      editorStepStatus.textContent = "Salve primeiro as informações para habilitar imagens, arquivos, preço e revisão.";
+      return;
+    }
+    editorStep = next;
+    editorSteps?.querySelectorAll("[data-editor-step]").forEach(button => {
+      const active = Number(button.dataset.editorStep) === editorStep;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-current", active ? "step" : "false");
+    });
+    editorStepStatus.textContent = editorStep === 1 ? "Informações básicas do produto." : "Etapa selecionada. As operações técnicas relacionadas permanecem nas seções do produto e usam o backend seguro.";
+    editorSteps?.dispatchEvent(new CustomEvent("mt:editor-step", { detail: { step: editorStep } }));
+  }
   const multipartStateKey = "mt-studio-multipart-uploads-v1";
   const multipartControllers = new Map();
   const multipartFiles = new Map();
@@ -82,9 +107,21 @@
     await Promise.all(entries.map(async ([fileId, record]) => { try { await request(`/api/admin/multipart/${encodeURIComponent(record.multipartId)}`); } catch (error) { if (error.status === 404) { delete state[fileId]; changed = true; } } }));
     if (changed) writeMultipartState(state);
   }
-  const setState = (kind, title, message) => {
+  const setState = (kind, title, message, retry = false) => {
     state.dataset.state = kind;
-    state.replaceChildren(el("strong", "", title), el("p", "", message));
+    const parts = [el("strong", "", title), el("p", "", message)];
+    if (kind === "denied") {
+      const login = el("a", "mt-admin-login-link", "Entrar novamente");
+      login.href = "#login"; login.dataset.pageLink = "login";
+      parts.push(login);
+    }
+    if (retry) {
+      const button = el("button", "mt-admin-retry", "Tentar novamente");
+      button.type = "button";
+      button.addEventListener("click", () => loadPanel());
+      parts.push(button);
+    }
+    state.replaceChildren(...parts);
     state.hidden = false;
     content.hidden = true;
   };
@@ -302,12 +339,14 @@
     refresh();
     return panel;
   }
-  function renderSummary(access, categoryTotal, productTotal) {
+  function renderSummary(access, categoryTotal, productTotal, products = productsCache) {
     summary.replaceChildren();
-    for (const [value, caption] of [[productTotal, "Produtos no banco"], [categoryTotal, "Categorias"], [label(access.role), "Papel autorizado"]]) {
+    const commercial = products.filter(product => product.isTest !== true);
+    const cards = [[commercial.length, "Produtos comerciais"], [commercial.filter(product => product.status === "published").length, "Publicados"], [commercial.filter(product => product.status === "draft").length, "Rascunhos"], [commercial.filter(product => product.status === "archived").length, "Arquivados"], [products.filter(product => product.isTest === true).length, "Produtos de teste"]];
+    for (const [value, caption] of [...cards, [label(access.role) === "owner" ? "Proprietária" : label(access.role), "Conta autorizada"]]) {
       const item = el("div"); item.append(el("strong", "", String(value)), el("span", "", caption)); summary.append(item);
     }
-    if (overviewCards) { overviewCards.replaceChildren(); for (const [value, caption] of [[productTotal, "Produtos"], [categoryTotal, "Categorias"], [label(access.role), "Acesso"]]) { const card=el("article","mt-admin-overview-card"); card.append(el("strong","",String(value)),el("span","",caption)); overviewCards.append(card); } }
+    if (overviewCards) { overviewCards.replaceChildren(); for (const [value, caption] of cards) { const card=el("article","mt-admin-overview-card"); card.append(el("strong","",String(value)),el("span","",caption)); overviewCards.append(card); } }
   }
   function categoryPayload(category) {
     return {
@@ -388,7 +427,7 @@
     renderCategories(categories.items || []);
     populateProductFilterCategories();
     populateProductCategories(productForm.hidden ? "" : productForm.elements.categoryId.value);
-    if (activeAccess) renderSummary(activeAccess, connectedCategoryTotal, connectedProductTotal);
+    if (activeAccess) renderSummary(activeAccess, connectedCategoryTotal, connectedProductTotal, productsCache);
     return categories;
   }
   async function saveCategory(current, input, trigger) {
@@ -410,8 +449,9 @@
   function renderProducts(items) {
     productsCache = items;
     productsNode.replaceChildren();
-    const query=(productSearch?.value||"").trim().toLocaleLowerCase("pt-BR"); const status=productStatusFilter?.value||"all"; const categoryId=productCategoryFilter?.value||"all";
-    const visible=items.filter(product=>(status==="all"||product.status===status)&&(categoryId==="all"||product.categoryId===categoryId)&&(!query||product.name.toLocaleLowerCase("pt-BR").includes(query)));
+    const query=(productSearch?.value||"").trim().toLocaleLowerCase("pt-BR"); const status=productStatusFilter?.value||"all"; const categoryId=productCategoryFilter?.value||"all"; const classification=productTestFilter?.value||"commercial";
+    const visible=items.filter(product=>(classification==="all"||(classification==="test"?product.isTest!==false:product.isTest!==true))&&(status==="all"||product.status===status)&&(categoryId==="all"||product.categoryId===categoryId)&&(!query||product.name.toLocaleLowerCase("pt-BR").includes(query)));
+    productsNode.dataset.view = productView;
     if (!visible.length) return productsNode.append(el("p", "mt-admin-read-empty", items.length ? "Nenhum produto corresponde aos filtros." : "Nenhum produto cadastrado no banco."));
     for (const product of visible) {
       const row = el("article", "mt-admin-product-card"); row.dataset.productId = product.id;
@@ -424,6 +464,11 @@
       const description = el("p", "", product.description || "Sem descrição cadastrada.");
       const meta = el("div", "mt-admin-product-card__meta");
       meta.append(categoryTag, statusBadge);
+      if (product.isTest) meta.append(el("span", "mt-admin-product-card__test", "Produto de teste"));
+      if (product.currentVersionLabel) meta.append(el("span", "mt-admin-product-card__version", `Versão ${product.currentVersionLabel}`));
+      if (product.currentPriceCents != null) meta.append(el("span", "mt-admin-product-card__price", product.currentPriceCurrency === "BRL" ? money(product.currentPriceCents) : `${product.currentPriceCents} ${product.currentPriceCurrency || ""}`));
+      const fileLabel = { ready: "Pronto para entrega", verified: "Em processamento", metadata_only: "Aguardando arquivo", failed: "Falha na verificação" }[product.currentFileStatus] || "Aguardando arquivo";
+      meta.append(el("span", "mt-admin-product-card__file", fileLabel));
       const open = el("button", "mt-admin-product-open", "Abrir detalhes"); open.type = "button"; open.dataset.productId = product.id;
       body.append(meta, title, description, open);
       row.append(media, body);
@@ -441,20 +486,37 @@
   }
   async function loadProductCover(product, target) {
     try {
-      const response = await request(`/api/admin/products/${encodeURIComponent(product.id)}/media?limit=100&offset=0`);
-      const cover = (response.items || []).find(media => media.mediaType === "cover" && media.status === "active");
-      if (!cover || !target.isConnected) return;
+      if (product.coverStatus === "missing") return;
+      if (product.coverUrl) {
+        const image = document.createElement("img"); image.alt = product.name; image.loading = "eager";
+        image.addEventListener("load", () => { if (target.isConnected) target.replaceChildren(image); });
+        image.addEventListener("error", () => { if (target.isConnected) target.replaceChildren(el("span", "mt-admin-cover-unavailable", "Capa indisponível")); });
+        image.src = product.coverUrl;
+        return;
+      }
+      const response = product.coverMediaId ? null : await request(`/api/admin/products/${encodeURIComponent(product.id)}/media?limit=100&offset=0`);
+      const cover = product.coverMediaId ? { id: product.coverMediaId, status: "active" } : (response?.items || []).find(media => media.mediaType === "cover" && media.status === "active");
+      if (!cover || !target.isConnected) {
+        if (product.coverStatus === "active" && target.isConnected) target.replaceChildren(el("span", "mt-admin-cover-unavailable", "Capa indisponível"));
+        return;
+      }
       const signed = await request(`/api/media/${encodeURIComponent(cover.id)}/url`);
       if (!signed?.url || !target.isConnected) return;
-      const image = document.createElement("img"); image.src = signed.url; image.alt = signed.altText || product.name; image.loading = "lazy";
-      image.addEventListener("load", () => { target.replaceChildren(image); });
-    } catch { /* A neutral placeholder remains when media is unavailable. */ }
+      const image = document.createElement("img"); image.alt = signed.altText || product.name; image.loading = "lazy";
+      // Registre os listeners antes de atribuir src: URLs assinadas já em cache
+      // podem disparar load synchronously e deixar o placeholder visível.
+      image.addEventListener("load", () => { if (target.isConnected) target.replaceChildren(image); });
+      image.addEventListener("error", () => { if (target.isConnected) target.replaceChildren(el("span", "mt-admin-cover-unavailable", "Capa indisponível")); });
+      image.src = signed.url;
+      if (image.complete && image.naturalWidth > 0 && target.isConnected) target.replaceChildren(image);
+    } catch { if (target.isConnected) target.replaceChildren(el("span", "mt-admin-cover-unavailable", "Capa indisponível")); }
   }
   function selectAdminView(view) {
-    const known = adminPanels.some(panel => panel.dataset.adminPanel === view) ? view : "overview";
+    const known = view === "categories" ? "products" : adminPanels.some(panel => panel.dataset.adminPanel === view) ? view : "overview";
     document.getElementById("page-admin")?.classList.toggle("admin-products-active", known === "products");
+    catalogColumn?.setAttribute("data-catalog-mode", view === "categories" ? "categories" : catalogColumn?.dataset.catalogMode || "products");
     adminNav.forEach(button => {
-      const active=button.dataset.adminView===known;
+      const active=button.dataset.adminView===view;
       button.classList.toggle("is-active",active);
       button.setAttribute("aria-selected",String(active));
       button.setAttribute("aria-current",active ? "page" : "false");
@@ -474,6 +536,11 @@
     manageCategories?.setAttribute("aria-expanded", String(categories));
     backToProducts?.setAttribute("aria-expanded", String(!categories));
     detailNode.hidden = !(detail || create);
+    if (catalogTitle) catalogTitle.textContent = categories ? "Categorias" : "Produtos comerciais";
+    if (catalogEyebrow) catalogEyebrow.textContent = categories ? "Organização do catálogo" : "Gestão da vitrine";
+    if (catalogIntro) catalogIntro.textContent = categories ? "Crie, edite e organize as categorias usadas pelo catálogo comercial." : "Gerencie seus produtos, crie novos conteúdos e mantenha sua vitrine atualizada.";
+    if (manageCategories) manageCategories.hidden = categories;
+    if (newProduct) newProduct.hidden = categories || !canWriteCatalog;
   }
   function populateProductCategories(selectedId = "") {
     const select = productForm.elements.categoryId;
@@ -510,6 +577,7 @@
   }
   function openProductForm(product = null) {
     if (!canWriteCatalog) return;
+    editorStep = 1;
     selectCatalogMode("create");
     detailNode.replaceChildren();
     const toolbar = el("div", "mt-admin-detail-toolbar");
@@ -535,6 +603,7 @@
       document.getElementById("adminProductFormTitle").textContent = "NOVO PRODUTO EM RASCUNHO.";
     }
     productForm.elements.name.focus({ preventScroll: true });
+    setEditorStep(1);
   }
   function productError(error) {
     if (error.status === 400) return "Confira nome, slug, categoria, descrição e destaque.";
@@ -548,7 +617,7 @@
     const products = await request("/api/admin/products?limit=100&offset=0");
     connectedProductTotal = products.total || 0;
     renderProducts(products.items || []);
-    if (activeAccess) renderSummary(activeAccess, connectedCategoryTotal, connectedProductTotal);
+    if (activeAccess) renderSummary(activeAccess, connectedCategoryTotal, connectedProductTotal, products.items || []);
     return products;
   }
   async function saveProduct(input, trigger) {
@@ -1162,7 +1231,8 @@
       connectedCategoryTotal = categories.total || 0;
       connectedProductTotal = products.total || 0;
       if (current !== run) return;
-      renderSummary(access, categories.total || 0, products.total || 0);
+      renderSummary(access, categories.total || 0, products.total || 0, products.items || []);
+      document.getElementById("adminRoleLabel")?.replaceChildren(document.createTextNode(access.role === "owner" ? "Proprietária" : label(access.role)));
       selectCatalogMode("products");
       detailNode.hidden = true;
       renderCategories(categories.items || []);
@@ -1181,7 +1251,13 @@
       if (current !== run) return;
       if (error.status === 401) setState("denied", "Entre para acessar o painel", "É necessária uma sessão autenticada com permissão administrativa.");
       else if (error.status === 403) setState("denied", "Acesso não autorizado", "Esta conta não possui permissão de leitura do catálogo comercial.");
-      else setState("error", "Serviço administrativo indisponível", "Não foi possível confirmar o acesso agora. Nenhum dado local foi alterado.");
+      else {
+        const code = error?.body?.error;
+        if (code === "admin_authorization_unavailable") setState("error", "Autorização administrativa indisponível", "O servidor não conseguiu consultar suas permissões. Tente novamente em instantes.", true);
+        else if (code === "authentication_required") setState("denied", "Sessão expirada", "Entre novamente para continuar no painel.");
+        else if (error instanceof TypeError) setState("error", "Não foi possível conectar ao painel", "Verifique se o BFF local está ativo e tente novamente.", true);
+        else setState("error", "Falha ao carregar o catálogo", "O acesso foi confirmado, mas os dados administrativos não puderam ser carregados.", true);
+      }
     }
   }
   window.addEventListener("mt:page", event => {
@@ -1193,9 +1269,11 @@
   newProduct.addEventListener("click", () => openProductForm());
   cancelProduct.addEventListener("click", () => resetProductForm("Edição cancelada. Nenhum dado foi alterado."));
   adminNav.forEach(button => button.addEventListener("click", () => selectAdminView(button.dataset.adminView)));
+  document.querySelector('[data-admin-view="categories"]')?.addEventListener("click", () => { selectAdminView("categories"); selectCatalogMode("categories"); });
   document.querySelectorAll("[data-admin-jump]").forEach(button => button.addEventListener("click", () => {
-    selectAdminView("products");
-    selectCatalogMode(button.dataset.adminJump === "categories" ? "categories" : "products");
+    const target = button.dataset.adminJump === "categories" ? "categories" : "products";
+    selectAdminView(target);
+    selectCatalogMode(target);
   }));
   productsNode.addEventListener("click", event => {
     const target = event.target.closest("[data-product-id]");
@@ -1216,6 +1294,10 @@
   }));
   productSearch?.addEventListener("input", () => renderProducts(productsCache));
   productCategoryFilter?.addEventListener("change", () => renderProducts(productsCache));
+  productTestFilter?.addEventListener("change", () => renderProducts(productsCache));
+  const setProductView = view => { productView = view; productGridView?.setAttribute("aria-pressed", String(view === "grid")); productTableView?.setAttribute("aria-pressed", String(view === "table")); renderProducts(productsCache); };
+  productGridView?.addEventListener("click", () => setProductView("grid"));
+  productTableView?.addEventListener("click", () => setProductView("table"));
   function closeStatusMenu() { if (!productStatusMenu || !productStatusTrigger) return; productStatusMenu.hidden = true; productStatusTrigger.setAttribute("aria-expanded", "false"); }
   function setStatusFilter(value) {
     if (!productStatusFilter) return;
@@ -1257,6 +1339,10 @@
       description: String(values.get("description") || "").normalize("NFKC").replace(/\r\n?/gu, "\n").trim(),
       featured: values.get("featured") === "on",
     }, productForm.querySelector('button[type="submit"]'));
+  });
+  editorSteps?.addEventListener("click", event => {
+    const button = event.target.closest("[data-editor-step]");
+    if (button) setEditorStep(button.dataset.editorStep);
   });
   if (location.hash === "#admin") loadPanel();
 })();

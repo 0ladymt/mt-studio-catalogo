@@ -22,7 +22,7 @@
     sobre: "Sobre",
     redes: "Redes sociais",
     projetos: "Projetos",
-    admin: "Painel de rascunhos",
+    admin: "Painel administrativo",
     cadastro: "Criar conta",
     "confirmar-email": "Confirmar e-mail",
     login: "Entrar",
@@ -42,6 +42,7 @@
       else el.removeAttribute("aria-current");
     });
     document.title = `${titles[page]} — MT Studio Criativo`;
+    document.body.classList.toggle("admin-context", page === "admin");
     document.querySelector(".topbar").classList.remove("menu-open");
     menu.setAttribute("aria-expanded", "false");
     window.scrollTo(0, 0);

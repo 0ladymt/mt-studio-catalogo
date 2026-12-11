@@ -40,11 +40,19 @@ export type DraftProduct = {
   name: string;
   description: string;
   status: "draft" | "published" | "unpublished" | "archived";
+  isTest: boolean;
   featured: boolean;
   currentVersionId: string | null;
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  currentVersionLabel?: string | null;
+  currentPriceCents?: number | null;
+  currentPriceCurrency?: "BRL" | null;
+  currentFileStatus?: ProductFile["storageStatus"] | null;
+  coverStatus?: "active" | "missing" | null;
+  coverMediaId?: string | null;
+  coverUrl?: string | null;
 };
 
 export type DraftProductInput = Pick<DraftProduct, "categoryId" | "slug" | "name" | "description" | "featured">;

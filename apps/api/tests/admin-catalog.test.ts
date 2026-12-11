@@ -21,7 +21,7 @@ const environment: ApiEnvironment = {
 };
 const profile: Profile = { user_id: userId, display_name: "Gestor fictício", status: "active", created_at: "2026-10-19T00:00:00Z", updated_at: "2026-10-19T00:00:00Z" };
 const category: ProductCategory = { id: categoryId, slug: "roupas", name: "Roupas", description: null, sortOrder: 0, status: "active", createdAt: "2026-10-19T00:00:00Z", updatedAt: "2026-10-19T00:00:00Z" };
-const product: DraftProduct = { id: productId, categoryId, slug: "pack-teste", name: "Pack teste", description: "Descrição", status: "draft", featured: false, currentVersionId: null, publishedAt: null, createdAt: "2026-10-19T00:00:00Z", updatedAt: "2026-10-19T00:00:00Z" };
+const product: DraftProduct = { id: productId, categoryId, slug: "pack-teste", name: "Pack teste", description: "Descrição", status: "draft", isTest: false, featured: false, currentVersionId: null, publishedAt: null, createdAt: "2026-10-19T00:00:00Z", updatedAt: "2026-10-19T00:00:00Z", currentVersionLabel: "1.0", currentPriceCents: 100, currentPriceCurrency: "BRL", currentFileStatus: "ready", coverStatus: "active", coverMediaId: "media-cover-1" };
 const version: ProductVersion = { id: versionId, productId, versionLabel: "1.0", releaseSequence: 1, releaseNotes: null, status: "draft", availableFrom: null, availableUntil: null, lockedAt: null, createdAt: "2026-10-19T00:00:00Z", updatedAt: "2026-10-19T00:00:00Z" };
 const price: ProductPrice = { id: priceId, productVersionId: versionId, amountCents: 12990, currency: "BRL", status: "scheduled", validFrom: "2026-10-19T00:00:00Z", validUntil: null, lockedAt: null, createdAt: "2026-10-19T00:00:00Z", updatedAt: "2026-10-19T00:00:00Z" };
 const file: ProductFile = { id:"66666666-6666-4666-8666-666666666666", productVersionId:versionId, displayName:"Pack.zip", storageKey:"private/final/pack.bin", mimeType:"application/zip", sizeBytes:100, checksumSha256:"a".repeat(64), sortOrder:0, status:"active", storageStatus:"ready", verifiedAt:"2026-10-19T00:00:00Z", createdAt:"2026-10-19T00:00:00Z", updatedAt:"2026-10-19T00:00:00Z" };
@@ -95,6 +95,12 @@ describe("administrative draft catalog API", () => {
     const response = await createApp(authGateway(), environment, admin).request(`/api/admin/products?limit=20&offset=40&status=draft&categoryId=${categoryId}`, { headers: readHeaders });
     expect(response.status).toBe(200);
     expect(admin.listProducts).toHaveBeenCalledWith({ limit: 20, offset: 40, status: "draft", categoryId });
+  });
+
+  it("returns commercial summary fields without changing authorization", async () => {
+    const response = await createApp(authGateway(), environment, gateway()).request("/api/admin/products?limit=20&offset=0", { headers: readHeaders });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ items: [expect.objectContaining({ currentVersionLabel: "1.0", currentPriceCents: 100, currentPriceCurrency: "BRL", currentFileStatus: "ready", coverStatus: "active", coverMediaId: "media-cover-1", isTest: false })] });
   });
 
   it("updates and archives only through the dedicated draft operations", async () => {

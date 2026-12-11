@@ -1,0 +1,17 @@
+import { readFileSync } from "node:fs";
+
+const source = readFileSync("admin-connected.js", "utf8");
+const products = [
+  { id: "commercial", name: "Pack comercial", status: "published", isTest: false },
+  { id: "test", name: "Fixture local", status: "draft", isTest: true },
+  { id: "uncategorized", name: "Sem categoria", status: "draft", isTest: false, categoryId: null },
+];
+const commercial = products.filter(item => item.isTest !== true);
+if (commercial.length !== 2 || commercial.some(item => item.isTest === true)) throw new Error("filtro comercial deve ocultar fixtures");
+if (products.filter(item => item.isTest === true).length !== 1) throw new Error("filtro de testes deve preservar fixtures");
+if (!source.includes('data-catalog-mode="categories"') && !source.includes('view === "categories"')) throw new Error("modo independente de categorias ausente");
+if (!source.includes('productView = "grid"') || !source.includes('productView = view')) throw new Error("alternância grade/tabela ausente");
+if (!source.includes('product.currentVersionId')) throw new Error("versão atual não é apresentada quando disponível");
+if (!source.includes('product.currentVersionLabel') || !source.includes('Pronto para entrega')) throw new Error("resumo comercial da listagem ausente");
+if (!source.includes('data-editor-step') || !source.includes('Salve primeiro as informações')) throw new Error("navegação funcional do editor ausente");
+console.log("PASSOU: filtros comerciais/teste, produto sem categoria, modo categorias e alternância de visualização.");

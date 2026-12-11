@@ -8,7 +8,7 @@ type CategoryRow = {
 };
 type ProductRow = {
   id: string; category_id: string; slug: string; name: string; description: string;
-  status: DraftProduct["status"]; featured: boolean; current_version_id: string | null;
+  status: DraftProduct["status"]; is_test: boolean; featured: boolean; current_version_id: string | null;
   published_at: string | null; created_at: string; updated_at: string;
 };
 type VersionRow = {
@@ -91,7 +91,7 @@ export function createAdminSupabaseGateway(environment: ApiEnvironment): AdminGa
     async listProducts({ limit, offset, status, categoryId }) {
       let query = client
         .from("products")
-        .select("id,category_id,slug,name,description,status,featured,current_version_id,published_at,created_at,updated_at", { count: "exact" });
+        .select("id,category_id,slug,name,description,status,is_test,featured,current_version_id,published_at,created_at,updated_at", { count: "exact" });
       if (status) query = query.eq("status", status);
       if (categoryId) query = query.eq("category_id", categoryId);
       const { data, error, count } = await query
@@ -100,13 +100,36 @@ export function createAdminSupabaseGateway(environment: ApiEnvironment): AdminGa
         .range(offset, offset + limit - 1)
         .returns<ProductRow[]>();
       if (error) throw new AdminOperationError(error.code);
-      return { items: (data ?? []).map(mapProduct), total: count ?? 0 };
+      const rows = data ?? [];
+      if (!rows.length) return { items: [], total: count ?? 0 };
+      const versionIds = rows.map(row => row.current_version_id).filter((id): id is string => Boolean(id));
+      const [{ data: versions, error: versionsError }, { data: media, error: mediaError }] = await Promise.all([
+        versionIds.length ? client.from("product_versions").select("id,product_id,version_label,status").in("id", versionIds).returns<Array<{ id:string; product_id:string; version_label:string; status:ProductVersion["status"] }>>() : Promise.resolve({ data: [], error: null }),
+        client.from("product_media").select("id,product_id,status,media_type").in("product_id", rows.map(row => row.id)).eq("media_type", "cover").returns<Array<{ id:string; product_id:string; status:ProductMedia["status"]; media_type:string }>>(),
+      ]);
+      if (versionsError) throw new AdminOperationError(versionsError.code);
+      if (mediaError) throw new AdminOperationError(mediaError.code);
+      const { data: prices, error: pricesError } = versionIds.length ? await client.from("product_prices").select("product_version_id,amount_cents,currency,status,valid_from,valid_until").in("product_version_id", versionIds).returns<Array<{ product_version_id:string; amount_cents:number; currency:"BRL"; status:ProductPrice["status"]; valid_from:string; valid_until:string|null }>>() : { data: [], error: null };
+      if (pricesError) throw new AdminOperationError(pricesError.code);
+      const { data: files, error: filesError } = versionIds.length ? await client.from("product_files").select("product_version_id,storage_status,status").in("product_version_id", versionIds).eq("status", "active").returns<Array<{ product_version_id:string; storage_status:ProductFile["storageStatus"]; status:ProductFile["status"] }>>() : { data: [], error: null };
+      if (filesError) throw new AdminOperationError(filesError.code);
+      const now = Date.now();
+      const items = rows.map(row => {
+        const product = mapProduct(row), version = (versions ?? []).find(item => item.id === row.current_version_id);
+        const price = (prices ?? []).filter(item => item.product_version_id === row.current_version_id && item.status === "active" && Date.parse(item.valid_from) <= now && (!item.valid_until || Date.parse(item.valid_until) > now)).sort((a,b) => Date.parse(b.valid_from) - Date.parse(a.valid_from))[0];
+        const file = (files ?? []).find(item => item.product_version_id === row.current_version_id);
+        const cover = (media ?? []).some(item => item.product_id === row.id && item.status === "active");
+        const coverStatus: DraftProduct["coverStatus"] = cover ? "active" : "missing";
+        const coverMediaId = (media ?? []).find(item => item.product_id === row.id && item.status === "active")?.id ?? null;
+        return { ...product, currentVersionLabel: version?.version_label ?? null, currentPriceCents: price?.amount_cents ?? null, currentPriceCurrency: price?.currency ?? null, currentFileStatus: file?.storage_status ?? null, coverStatus, coverMediaId };
+      });
+      return { items, total: count ?? 0 };
     },
 
     async getProduct(productId) {
       const { data, error } = await client
         .from("products")
-        .select("id,category_id,slug,name,description,status,featured,current_version_id,published_at,created_at,updated_at")
+        .select("id,category_id,slug,name,description,status,is_test,featured,current_version_id,published_at,created_at,updated_at")
         .eq("id", productId)
         .maybeSingle<ProductRow>();
       if (error) throw new AdminOperationError(error.code);
@@ -260,7 +283,7 @@ function mapCategory(row: CategoryRow): ProductCategory {
 function mapProduct(row: ProductRow): DraftProduct {
   return {
     id: row.id, categoryId: row.category_id, slug: row.slug, name: row.name,
-    description: row.description, status: row.status, featured: row.featured,
+    description: row.description, status: row.status, isTest: row.is_test, featured: row.featured,
     currentVersionId: row.current_version_id, publishedAt: row.published_at,
     createdAt: row.created_at, updatedAt: row.updated_at,
   };

@@ -39,6 +39,17 @@ persistida do produto. Os filtros da vitrine são montados a partir desses dados
 produtos sem categoria ficam em “Todos” e não são atribuídos a uma categoria
 artificial.
 
+## Inicialização no Windows
+
+Use `INICIAR-MT-STUDIO.bat` na raiz para verificar Docker/Supabase, carregar os
+arquivos locais ignorados, iniciar o BFF em 8787 e servir `dist/` estaticamente em
+4173. O script usa o Supabase CLI local em `node_modules` quando ele não está no
+PATH, mantém `PAYMENT_PROVIDER=mock` e `EMAIL_PROVIDER=mock`, grava logs somente
+em `.local-runtime/` e abre `http://127.0.0.1:4173/#admin` após os healthchecks.
+
+Use `ENCERRAR-MT-STUDIO.bat` para encerrar apenas os processos registrados pelo
+inicializador. Containers, volumes e o Supabase permanecem intactos.
+
 Fixtures identificados no banco local são mantidos para testes e não devem ser
 classificados por nome em código. A separação permanente entre fixtures e
 produtos reais ainda requer uma marcação persistente de ambiente no modelo
