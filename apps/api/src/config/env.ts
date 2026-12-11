@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { existsSync } from "node:fs";
 import { loadEnvFile } from "node:process";
+import { spawnSync } from "node:child_process";
 
 const environmentSchema = z.object({
   APP_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
@@ -41,6 +42,29 @@ export type ApiEnvironment = z.infer<typeof environmentSchema>;
 
 export function loadPrivateEnvironmentFile(path = ".env.local"): void {
   if (existsSync(path)) loadEnvFile(path);
+}
+
+/** Loads the ephemeral keys emitted by the local Supabase CLI without printing them. */
+export function loadLocalSupabaseEnvironment(): void {
+  if (process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY) return;
+  const executable = process.platform === "win32" ? "npx.cmd" : "npx";
+  const result = spawnSync(executable, ["--no-install", "supabase", "status", "-o", "env"], {
+    cwd: process.cwd(), encoding: "utf8", windowsHide: true,
+    env: { ...process.env, SUPABASE_TELEMETRY_DISABLED: "1", SUPABASE_CLI_TELEMETRY: "false" },
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  if (result.status !== 0 || !result.stdout) return;
+  for (const line of result.stdout.split(/\r?\n/u)) {
+    const match = line.match(/^\s*(API_URL|ANON_KEY|SERVICE_ROLE_KEY)\s*=\s*(.+?)\s*$/u);
+    if (!match) continue;
+    const key = match[1];
+    const rawValue = match[2];
+    if (!key || !rawValue) continue;
+    const value = rawValue.replace(/^['"]|['"]$/gu, "");
+    if (key === "API_URL" && /^https?:\/\/(?:127\.0\.0\.1|localhost):54321$/iu.test(value)) process.env.SUPABASE_URL ??= value;
+    if (key === "ANON_KEY") process.env.SUPABASE_PUBLISHABLE_KEY ??= value;
+    if (key === "SERVICE_ROLE_KEY") process.env.SUPABASE_SERVICE_ROLE_KEY ??= value;
+  }
 }
 
 export function readEnvironment(source: NodeJS.ProcessEnv = process.env): ApiEnvironment {

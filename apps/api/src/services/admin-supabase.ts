@@ -135,6 +135,12 @@ export function createAdminSupabaseGateway(environment: ApiEnvironment): AdminGa
       });
     },
 
+    async deleteDraftProduct(actorUserId, requestId, productId) {
+      return productRpc(rpc, "admin_delete_draft_product", {
+        p_actor_user_id: actorUserId, p_request_id: requestId, p_product_id: productId,
+      });
+    },
+
     async listVersions(productId, { limit, offset }) {
       const { data, error, count } = await client.from("product_versions")
         .select("id,product_id,version_label,release_sequence,release_notes,status,available_from,available_until,locked_at,created_at,updated_at", { count: "exact" })
@@ -223,6 +229,7 @@ export function unavailableAdminGateway(): AdminGateway {
     createDraftProduct: unavailable,
     updateDraftProduct: unavailable,
     archiveDraftProduct: unavailable,
+    deleteDraftProduct: unavailable,
     listVersions: unavailable,
     getVersion: unavailable,
     createVersion: unavailable,

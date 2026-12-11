@@ -1,0 +1,20 @@
+begin;
+select plan(15);
+
+select has_table('public', 'media_uploads', 'media_uploads existe');
+select col_is_pk('public', 'media_uploads', 'id', 'id e chave primaria');
+select col_has_check('public', 'media_uploads', 'expected_checksum_sha256', 'checksum exige SHA-256 hexadecimal');
+select has_function('public', 'admin_begin_media_upload', ARRAY['uuid','uuid','uuid','text','text','bigint','text','timestamp with time zone'], 'inicio protegido existe');
+select has_function('public', 'admin_confirm_media_upload', ARRAY['uuid','uuid','uuid','bigint','text','text','boolean','text'], 'confirmacao protegida existe');
+select has_function('public', 'admin_register_verified_media_upload', ARRAY['uuid','uuid','uuid','text','text','integer'], 'registro protegido existe');
+select has_function_privilege('anon', 'public.admin_begin_media_upload(uuid,uuid,uuid,text,text,bigint,text,timestamp with time zone)', 'execute', false, 'anon nao inicia upload');
+select has_function_privilege('authenticated', 'public.admin_begin_media_upload(uuid,uuid,uuid,text,text,bigint,text,timestamp with time zone)', 'execute', false, 'authenticated nao inicia upload');
+select has_table_privilege('anon', 'public.media_uploads', 'select', false, 'anon nao le uploads');
+select has_table_privilege('authenticated', 'public.media_uploads', 'select', false, 'authenticated nao le uploads');
+select has_table_privilege('service_role', 'public.media_uploads', 'select', true, 'service_role le uploads');
+select ok((select count(*) from pg_policies where schemaname='public' and tablename='media_uploads')=0, 'nenhuma policy publica concede leitura');
+select ok((select relrowsecurity from pg_class where oid='public.media_uploads'::regclass), 'RLS habilitada');
+select ok((select relforcerowsecurity from pg_class where oid='public.media_uploads'::regclass), 'RLS forcada');
+select isnt((select count(*) from pg_proc where proname='admin_register_verified_media_upload'), 0, 'funcao de registro instalada');
+select * from finish();
+rollback;

@@ -72,6 +72,8 @@ export const priceInputSchema = z.object({
 const safeStorageKey = z.string().min(10).max(700).refine((value) => !value.includes("..") && !/^\/?(?:https?:|data:|file:)/iu.test(value));
 export const mediaInputSchema = z.object({ storageKey:safeStorageKey.max(500), altText:normalizedName(240), sortOrder:z.number().int().min(0).max(100000) }).strict();
 export const mediaRegistrationSchema = z.object({ sourceName:z.string().trim().min(1).max(240), altText:normalizedName(240), sortOrder:z.number().int().min(0).max(100000) }).strict();
+export const mediaUploadStartSchema = z.object({ requestId:identifierSchema, sourceName:z.string().trim().min(1).max(240), mimeType:z.enum(["image/jpeg","image/png","image/webp","image/avif"]), sizeBytes:z.number().int().positive().max(52428800), checksumSha256:z.string().toLowerCase().regex(/^[0-9a-f]{64}$/u), mediaType:z.enum(["cover","gallery"]).default("gallery"), altText:normalizedName(240), sortOrder:z.number().int().min(0).max(100000) }).strict();
+export const mediaUploadConfirmSchema = z.object({ requestId:identifierSchema }).strict();
 export const mediaUpdateSchema = mediaInputSchema.omit({ storageKey:true });
 export const fileInputSchema = z.object({
   storageKey:safeStorageKey, displayName:normalizedName(240), mimeType:z.string().trim().min(3).max(150).regex(/^[\w.+-]+\/[\w.+-]+$/u),

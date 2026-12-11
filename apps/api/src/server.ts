@@ -13,6 +13,8 @@ import { createCommerceSupabaseGateway } from "./services/commerce-supabase.js";
 import { createPaymentPersistence } from "./services/payment-supabase.js";
 import { createMercadoPagoGateway } from "./payments/mercado-pago.js";
 import { createDeliveryGateway } from "./services/delivery-supabase.js";
+import { createMediaUploadSupabaseGateway } from "./services/media-upload-supabase.js";
+import { processStorageVerificationBatch } from "./services/storage-verification-worker.js";
 
 loadPrivateEnvironmentFile();
 const environment = readEnvironment();
@@ -29,7 +31,17 @@ const app = createApp(
   createPaymentPersistence(environment),
   createMercadoPagoGateway(environment),
   createDeliveryGateway(environment),
+  createMediaUploadSupabaseGateway(environment),
 );
+
+const objectStorage = createConfiguredObjectStorage(process.env) ?? unavailableObjectStorage();
+const storageUploads = createStorageUploadSupabaseGateway(environment);
+const verificationJobs = createStorageVerificationGateway(environment);
+if (process.env.STORAGE_PROVIDER && process.env.STORAGE_PROVIDER !== "disabled") {
+  const tick = () => void processStorageVerificationBatch(objectStorage, storageUploads, verificationJobs).catch(() => {});
+  setInterval(tick, 10_000).unref();
+  tick();
+}
 
 const listenPort = process.env.PORT ? Number.parseInt(process.env.PORT, 10) : environment.API_PORT;
 const listenHost = process.env.PORT ? "0.0.0.0" : environment.API_HOST;

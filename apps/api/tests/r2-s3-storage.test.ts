@@ -150,6 +150,14 @@ describe("Cloudflare R2 S3 adapter", () => {
     expect(JSON.stringify(result)).not.toMatch(/private-test-(key|secret)/);
   });
 
+  it("signs image GETs inline with the declared MIME", async () => {
+    const client = new FakeS3Client();
+    await adapter(client).createPresignedGet({ objectKey: "products/11111111-1111-4111-8111-111111111111/media/cover.png", displayName: "media", contentType: "image/png", contentDisposition: "inline", expiresAt: new Date(Date.now() + 600_000) });
+    const command = signed.mock.calls[0]![1] as GetObjectCommand;
+    expect(command.input.ResponseContentType).toBe("image/png");
+    expect(command.input.ResponseContentDisposition).toBe('inline; filename="media"');
+  });
+
   it("hashes the complete stored bytes, creates an immutable final object and removes staging", async () => {
     const client = new FakeS3Client();
     client.objects.set(toStagingKey(finalKey), body);

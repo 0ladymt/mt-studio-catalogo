@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { loadPrivateEnvironmentFile, readEnvironment } from "../config/env.js";
+import { loadLocalSupabaseEnvironment, loadPrivateEnvironmentFile, readEnvironment } from "../config/env.js";
 import { createStorageUploadSupabaseGateway } from "../services/storage-upload-supabase.js";
 import { createStorageVerificationGateway } from "../services/storage-verification-supabase.js";
 import { createConfiguredObjectStorage, R2StorageError } from "../storage/r2-s3-storage.js";
@@ -9,6 +9,8 @@ import { StreamIntegrityError } from "../storage/stream-integrity.js";
 const id=z.string().uuid();
 const uploadId=id.parse(process.argv[2]);
 loadPrivateEnvironmentFile();
+loadPrivateEnvironmentFile(".env.supabase.local");
+loadLocalSupabaseEnvironment();
 const environment=readEnvironment();
 if(!["development","test"].includes(environment.APP_ENV))throw new Error("local-verifier-disabled-outside-development");
 const bffUrl=z.string().url().parse(process.env.LOCAL_VERIFIER_BFF_URL??`http://${environment.API_HOST}:${environment.API_PORT}`);

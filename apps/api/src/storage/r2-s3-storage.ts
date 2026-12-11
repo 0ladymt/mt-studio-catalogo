@@ -1,5 +1,6 @@
 import {
   AbortMultipartUploadCommand,
+  CopyObjectCommand,
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
@@ -11,9 +12,10 @@ import {
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { ObjectInspection, ObjectStorage } from "../types/storage.js";
-import { asReadable, byteCountingStream, hashReadable } from "./stream-integrity.js";
+import { hashReadable, hashReadableInto } from "./stream-integrity.js";
 import { LocalFilesystemStorage } from "./local-filesystem-storage.js";
 
 const optionalSecret = z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional());
@@ -115,15 +117,15 @@ export class R2S3Storage implements ObjectStorage {
     };
   }
 
-  async createPresignedGet(input: { objectKey: string; displayName: string; expiresAt: Date }) {
+  async createPresignedGet(input: { objectKey: string; displayName: string; contentType?: string; contentDisposition?: "inline" | "attachment"; expiresAt: Date }) {
     const requestedTtl = Math.floor((input.expiresAt.getTime() - Date.now()) / 1000);
     const expiresIn = Math.max(1, Math.min(requestedTtl, this.#downloadUrlTtlSeconds));
     const safeName = input.displayName.replace(/[\r\n"\\]/g, "_").slice(0, 180) || "download.zip";
     const command = new GetObjectCommand({
       Bucket: this.#bucket,
       Key: input.objectKey,
-      ResponseContentDisposition: `attachment; filename="${safeName}"`,
-      ResponseContentType: "application/zip",
+      ResponseContentDisposition: `${input.contentDisposition ?? "attachment"}; filename="${safeName}"`,
+      ResponseContentType: input.contentType ?? "application/zip",
     });
     return { url: await getSignedUrl(this.#client, command, { expiresIn }), method: "GET" as const, expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString() };
   }
@@ -224,7 +226,7 @@ export class R2S3Storage implements ObjectStorage {
 
   async inspectObject(
     objectKey: string,
-    expected?: { sizeBytes: number; checksumSha256: string },
+    expected?: { sizeBytes: number; checksumSha256: string; contentType?: string },
   ): Promise<ObjectInspection> {
     if (!expected) return this.#inspectWithoutTrust(toStagingKey(objectKey));
     return this.#verifyAndFinalize(toStagingKey(objectKey), objectKey, expected);
@@ -242,7 +244,7 @@ export class R2S3Storage implements ObjectStorage {
   async #verifyAndFinalize(
     stagingKey: string,
     finalKey: string,
-    expected: { sizeBytes: number; checksumSha256: string },
+    expected: { sizeBytes: number; checksumSha256: string; contentType?: string },
   ): Promise<ObjectInspection> {
     const existing = await this.#inspectFinal(finalKey, expected);
     if (existing) return existing;
@@ -254,16 +256,14 @@ export class R2S3Storage implements ObjectStorage {
       }
 
       try {
-        const source = await this.#client.send(new GetObjectCommand({ Bucket: this.#bucket, Key: stagingKey }));
-        if (!source.Body) throw new R2StorageError("object_missing");
-        await this.#client.send(new PutObjectCommand({
-          Bucket: this.#bucket,
-          Key: finalKey,
-          Body: asReadable(source.Body as NodeJS.ReadableStream).pipe(byteCountingStream(this.#limits.maxBytes)),
-          ContentLength: expected.sizeBytes,
-          IfNoneMatch: "*",
-          Metadata: { "sha256-full-object": expected.checksumSha256.toLowerCase() },
-        }));
+        try {
+          await this.#client.send(new CopyObjectCommand({ Bucket: this.#bucket, Key: finalKey, CopySource: `${this.#bucket}/${encodeURIComponent(stagingKey).replace(/%2F/gu,"/")}`, ContentType: expected.contentType, IfNoneMatch: "*", Metadata: { "sha256-full-object": expected.checksumSha256.toLowerCase() } }));
+        } catch (copyError) {
+          if (isPreconditionFailure(copyError)) throw copyError;
+          const source = await this.#client.send(new GetObjectCommand({ Bucket: this.#bucket, Key: stagingKey }));
+          if (!source.Body) throw new R2StorageError("object_missing");
+          await this.#client.send(new PutObjectCommand({ Bucket: this.#bucket, Key: finalKey, Body: source.Body, ContentLength: expected.sizeBytes, ContentType: expected.contentType, IfNoneMatch: "*", Metadata: { "sha256-full-object": expected.checksumSha256.toLowerCase() } }));
+        }
       } catch (error) {
         if (isPreconditionFailure(error)) throw new R2StorageError("final_object_conflict");
         throw error;
@@ -297,7 +297,7 @@ export class R2S3Storage implements ObjectStorage {
   async #inspectWithoutTrust(key: string): Promise<ObjectInspection> {
     try {
       const result = await this.#client.send(new HeadObjectCommand({ Bucket: this.#bucket, Key: key }));
-      return { exists: true, sizeBytes: result.ContentLength ?? null, checksumSha256: null, integrity: "unverified" };
+      return { exists: true, sizeBytes: result.ContentLength ?? null, checksumSha256: null, ...(result.ContentType ? { contentType: result.ContentType } : {}), integrity: "unverified" };
     } catch (error) {
       if (isNotFound(error)) return missingInspection();
       throw new R2StorageError("storage_failure");
@@ -305,10 +305,33 @@ export class R2S3Storage implements ObjectStorage {
   }
 
   async #downloadAndHash(key: string): Promise<ObjectInspection> {
-    const result = await this.#client.send(new GetObjectCommand({ Bucket: this.#bucket, Key: key }));
-    if (!result.Body) return missingInspection();
-    const measured = await hashReadable(result.Body as NodeJS.ReadableStream, this.#limits);
-    return { exists: true, ...measured, integrity: "trusted_full_object" };
+    let head;
+    try { head = await this.#client.send(new HeadObjectCommand({ Bucket: this.#bucket, Key: key })); }
+    catch (error) { if (isNotFound(error)) return missingInspection(); throw new R2StorageError("storage_failure"); }
+    const total = head.ContentLength;
+    if (total === undefined || total > this.#limits.maxBytes) throw new R2StorageError("storage_failure");
+    const hash = createHash("sha256");
+    const rangeSize = 8 * 1024 * 1024;
+    for (let start = 0; start < total; start += rangeSize) {
+      const end = Math.min(total - 1, start + rangeSize - 1);
+      let completed = false;
+      for (let attempt = 0; attempt < 3 && !completed; attempt++) {
+        try {
+          const result = await this.#client.send(new GetObjectCommand({ Bucket: this.#bucket, Key: key, Range: `bytes=${start}-${end}` }));
+          if (!result.Body) throw new R2StorageError("object_missing");
+          if (total > rangeSize && !result.ContentRange) {
+            const measured = await hashReadable(result.Body as NodeJS.ReadableStream, this.#limits);
+            return { exists: true, ...measured, ...(head.ContentType ? { contentType: head.ContentType } : {}), integrity: "trusted_full_object" };
+          }
+          const bytes = await hashReadableInto(result.Body as NodeJS.ReadableStream, hash, { maxBytes: end - start + 1, timeoutMs: Math.min(this.#limits.timeoutMs, 120_000) });
+          if (bytes !== end - start + 1) throw new R2StorageError("storage_failure");
+          completed = true;
+        } catch (error) {
+          if (attempt === 2) throw error;
+        }
+      }
+    }
+    return { exists: true, sizeBytes: total, checksumSha256: hash.digest("hex"), ...(head.ContentType ? { contentType: head.ContentType } : {}), integrity: "trusted_full_object" };
   }
 }
 

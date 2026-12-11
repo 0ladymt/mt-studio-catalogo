@@ -33,13 +33,15 @@ export class LocalS3Simulator implements ObjectStorage {
     };
   }
 
-  async createPresignedGet(input: { objectKey: string; displayName: string; expiresAt: Date }) {
+  async createPresignedGet(input: { objectKey: string; displayName: string; contentType?: string; contentDisposition?: "inline" | "attachment"; expiresAt: Date }) {
     const expires = Math.floor(input.expiresAt.getTime() / 1000);
     const signature = this.#signGet(input.objectKey, expires);
     const url = new URL(`/private/${encodeURIComponent(input.objectKey)}`, this.#origin);
     url.searchParams.set("expires", String(expires));
     url.searchParams.set("signature", signature);
     url.searchParams.set("download", input.displayName);
+    url.searchParams.set("contentType", input.contentType ?? "application/zip");
+    url.searchParams.set("disposition", input.contentDisposition ?? "attachment");
     return { url: url.toString(), method: "GET" as const, expiresAt: input.expiresAt.toISOString() };
   }
 
@@ -53,7 +55,7 @@ export class LocalS3Simulator implements ObjectStorage {
       if (!Number.isSafeInteger(expires) || expires < Math.floor(Date.now() / 1000) || !this.#validSignature(signature, this.#signGet(objectKey, expires))) return new Response(null, { status: 403 });
       const object = this.#objects.get(objectKey);
       if (!object) return new Response(null, { status: 404 });
-      return new Response(object.body.slice(), { status: 200, headers: { "content-type": object.contentType, "content-disposition": `attachment; filename="${(url.searchParams.get("download") ?? "download.zip").replace(/[\r\n"]/g, "_")}"` } });
+      return new Response(object.body.slice(), { status: 200, headers: { "content-type": url.searchParams.get("contentType") ?? object.contentType, "content-disposition": `${url.searchParams.get("disposition") === "inline" ? "inline" : "attachment"}; filename="${(url.searchParams.get("download") ?? "download.zip").replace(/[\r\n"]/g, "_")}"` } });
     }
     if (request.method !== "PUT") return new Response(null, { status: 404 });
     const sizeBytes = Number(url.searchParams.get("size"));

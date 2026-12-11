@@ -101,6 +101,7 @@ export interface AdminGateway {
   createDraftProduct(actorUserId: string, requestId: string, input: DraftProductInput): Promise<DraftProduct>;
   updateDraftProduct(actorUserId: string, requestId: string, productId: string, input: DraftProductInput): Promise<DraftProduct>;
   archiveDraftProduct(actorUserId: string, requestId: string, productId: string): Promise<DraftProduct>;
+  deleteDraftProduct(actorUserId: string, requestId: string, productId: string): Promise<DraftProduct>;
   listVersions(productId: string, options: PageOptions): Promise<{ items: ProductVersion[]; total: number }>;
   getVersion(versionId: string): Promise<ProductVersion | null>;
   createVersion(actorUserId: string, requestId: string, productId: string, input: ProductVersionInput): Promise<ProductVersion>;

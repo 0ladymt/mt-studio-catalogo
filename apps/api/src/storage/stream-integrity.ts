@@ -44,6 +44,35 @@ export async function hashReadable(
   return { sizeBytes, checksumSha256: hash.digest("hex") };
 }
 
+export async function hashReadableInto(
+  source: NodeJS.ReadableStream,
+  hash: ReturnType<typeof createHash>,
+  limits: StreamIntegrityLimits,
+): Promise<number> {
+  let sizeBytes = 0;
+  const deadline = Date.now() + limits.timeoutMs;
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    (source as NodeJS.ReadableStream & { destroy?: (error?: Error) => void }).destroy?.(new StreamIntegrityError("verification_timeout"));
+  }, limits.timeoutMs);
+  timer.unref();
+  try {
+    for await (const value of source as AsyncIterable<Uint8Array>) {
+      if (Date.now() > deadline) throw new StreamIntegrityError("verification_timeout");
+      const chunk = Buffer.from(value);
+      sizeBytes += chunk.byteLength;
+      if (sizeBytes > limits.maxBytes) throw new StreamIntegrityError("size_limit_exceeded");
+      hash.update(chunk);
+    }
+  } catch (error) {
+    if (timedOut) throw new StreamIntegrityError("verification_timeout");
+    if (error instanceof StreamIntegrityError) throw error;
+    throw new StreamIntegrityError("stream_interrupted");
+  } finally { clearTimeout(timer); }
+  return sizeBytes;
+}
+
 export function byteCountingStream(maxBytes: number): Transform {
   let sizeBytes = 0;
   return new Transform({
