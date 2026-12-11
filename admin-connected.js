@@ -17,6 +17,17 @@
   const productStatus = document.getElementById("adminProductStatus");
   const newProduct = document.getElementById("adminNewProduct");
   const cancelProduct = document.getElementById("adminCancelProduct");
+  const productSearch = document.getElementById("adminProductSearch");
+  const productStatusFilter = document.getElementById("adminProductStatusFilter");
+  const productStatusTrigger = document.getElementById("adminProductStatusTrigger");
+  const productStatusMenu = document.getElementById("adminProductStatusMenu");
+  const productCategoryFilter = document.getElementById("adminProductCategoryFilter");
+  const catalogColumn = document.getElementById("adminCatalogColumn");
+  const manageCategories = document.getElementById("adminManageCategories");
+  const backToProducts = document.getElementById("adminBackToProducts");
+  const overviewCards = document.getElementById("adminOverviewCards");
+  const adminNav = [...document.querySelectorAll("[data-admin-view]")];
+  const adminPanels = [...document.querySelectorAll("[data-admin-panel]")];
   if (!state || !content || !summary || !categoriesNode || !productsNode || !detailNode || !categoryForm || !categoryStatus || !newCategory || !cancelCategory || !productForm || !productStatus || !newProduct || !cancelProduct) return;
 
   let run = 0;
@@ -296,6 +307,7 @@
     for (const [value, caption] of [[productTotal, "Produtos no banco"], [categoryTotal, "Categorias"], [label(access.role), "Papel autorizado"]]) {
       const item = el("div"); item.append(el("strong", "", String(value)), el("span", "", caption)); summary.append(item);
     }
+    if (overviewCards) { overviewCards.replaceChildren(); for (const [value, caption] of [[productTotal, "Produtos"], [categoryTotal, "Categorias"], [label(access.role), "Acesso"]]) { const card=el("article","mt-admin-overview-card"); card.append(el("strong","",String(value)),el("span","",caption)); overviewCards.append(card); } }
   }
   function categoryPayload(category) {
     return {
@@ -312,9 +324,10 @@
     if (!items.length) return categoriesNode.append(el("p", "mt-admin-read-empty", "Nenhuma categoria cadastrada no banco."));
     for (const category of items) {
       const row = el("div", "mt-admin-read-row");
+      const image = el("div", "mt-admin-category-thumb", "Sem capa");
       const copy = el("div", "mt-admin-read-copy");
       copy.append(el("strong", "", category.name), el("span", "", `${label(category.status)} · ${category.slug} · ordem ${category.sortOrder}`));
-      row.append(copy);
+      row.append(image, copy);
       if (canWriteCatalog) {
         const actions = el("div", "mt-admin-read-actions");
         const edit = el("button", "", "Editar"); edit.type = "button";
@@ -324,7 +337,21 @@
         actions.append(edit, toggle); row.append(actions);
       }
       categoriesNode.append(row);
+      loadCategoryCover(category, image);
     }
+  }
+  async function loadCategoryCover(category, target) {
+    const product = productsCache.find(item => item.categoryId === category.id);
+    if (!product || !target.isConnected) return;
+    try {
+      const media = await request(`/api/admin/products/${encodeURIComponent(product.id)}/media?limit=100&offset=0`);
+      const cover = (media.items || []).find(item => item.mediaType === "cover" && item.status === "active");
+      if (!cover) return;
+      const signed = await request(`/api/media/${encodeURIComponent(cover.id)}/url`);
+      if (!signed?.url || !target.isConnected) return;
+      const image = document.createElement("img"); image.src = signed.url; image.alt = `Imagem representativa de ${category.name}`; image.loading = "lazy";
+      image.addEventListener("load", () => target.replaceChildren(image));
+    } catch { /* A neutral placeholder is kept when the category has no cover. */ }
   }
   function resetCategoryForm(message = "") {
     categoryForm.reset();
@@ -359,6 +386,7 @@
     const categories = await request("/api/admin/categories?limit=100&offset=0");
     connectedCategoryTotal = categories.total || 0;
     renderCategories(categories.items || []);
+    populateProductFilterCategories();
     populateProductCategories(productForm.hidden ? "" : productForm.elements.categoryId.value);
     if (activeAccess) renderSummary(activeAccess, connectedCategoryTotal, connectedProductTotal);
     return categories;
@@ -382,16 +410,25 @@
   function renderProducts(items) {
     productsCache = items;
     productsNode.replaceChildren();
-    if (!items.length) return productsNode.append(el("p", "mt-admin-read-empty", "Nenhum produto cadastrado no banco."));
-    for (const product of items) {
-      const row = el("div", "mt-admin-product-row");
-      const button = el("button", "mt-admin-product-read");
-      button.type = "button";
-      button.append(el("strong", "", product.name), el("span", "", `${label(product.status)} · ${product.featured ? "destaque · " : ""}${product.slug}`));
-      button.addEventListener("click", () => loadDetail(product.id, button));
-      row.append(button);
+    const query=(productSearch?.value||"").trim().toLocaleLowerCase("pt-BR"); const status=productStatusFilter?.value||"all"; const categoryId=productCategoryFilter?.value||"all";
+    const visible=items.filter(product=>(status==="all"||product.status===status)&&(categoryId==="all"||product.categoryId===categoryId)&&(!query||product.name.toLocaleLowerCase("pt-BR").includes(query)));
+    if (!visible.length) return productsNode.append(el("p", "mt-admin-read-empty", items.length ? "Nenhum produto corresponde aos filtros." : "Nenhum produto cadastrado no banco."));
+    for (const product of visible) {
+      const row = el("article", "mt-admin-product-card"); row.dataset.productId = product.id;
+      const media = el("div", "mt-admin-product-card__media", "Sem capa"); media.setAttribute("aria-label", `Capa de ${product.name}`);
+      const body = el("div", "mt-admin-product-card__body");
+      const category = categoriesCache.find(item => item.id === product.categoryId);
+      const categoryTag = el("span", "mt-admin-product-card__category", category?.name || "Categoria não informada");
+      const title = el("h4", "", product.name);
+      const statusBadge = el("span", `mt-admin-product-card__status is-${product.status}`, label(product.status));
+      const description = el("p", "", product.description || "Sem descrição cadastrada.");
+      const meta = el("div", "mt-admin-product-card__meta");
+      meta.append(categoryTag, statusBadge);
+      const open = el("button", "mt-admin-product-open", "Abrir detalhes"); open.type = "button"; open.dataset.productId = product.id;
+      body.append(meta, title, description, open);
+      row.append(media, body);
       if (canWriteCatalog && product.status === "draft") {
-        const actions = el("div", "mt-admin-read-actions mt-admin-product-actions");
+        const actions = el("div", "mt-admin-product-card__actions");
         const edit = el("button", "", "Editar"); edit.type = "button";
         edit.addEventListener("click", () => openProductForm(product));
         const archive = el("button", "", "Arquivar"); archive.type = "button";
@@ -399,7 +436,44 @@
         actions.append(edit, archive); row.append(actions);
       }
       productsNode.append(row);
+      loadProductCover(product, media);
     }
+  }
+  async function loadProductCover(product, target) {
+    try {
+      const response = await request(`/api/admin/products/${encodeURIComponent(product.id)}/media?limit=100&offset=0`);
+      const cover = (response.items || []).find(media => media.mediaType === "cover" && media.status === "active");
+      if (!cover || !target.isConnected) return;
+      const signed = await request(`/api/media/${encodeURIComponent(cover.id)}/url`);
+      if (!signed?.url || !target.isConnected) return;
+      const image = document.createElement("img"); image.src = signed.url; image.alt = signed.altText || product.name; image.loading = "lazy";
+      image.addEventListener("load", () => { target.replaceChildren(image); });
+    } catch { /* A neutral placeholder remains when media is unavailable. */ }
+  }
+  function selectAdminView(view) {
+    const known = adminPanels.some(panel => panel.dataset.adminPanel === view) ? view : "overview";
+    document.getElementById("page-admin")?.classList.toggle("admin-products-active", known === "products");
+    adminNav.forEach(button => {
+      const active=button.dataset.adminView===known;
+      button.classList.toggle("is-active",active);
+      button.setAttribute("aria-selected",String(active));
+      button.setAttribute("aria-current",active ? "page" : "false");
+      button.tabIndex = active ? 0 : -1;
+    });
+    adminPanels.forEach(panel => {
+      const active=panel.dataset.adminPanel===known;
+      panel.hidden = !active;
+      panel.classList.toggle("is-active",active);
+    });
+  }
+  function selectCatalogMode(mode = "products") {
+    const categories = mode === "categories";
+    const detail = mode === "detail";
+    const create = mode === "create";
+    catalogColumn?.setAttribute("data-catalog-mode", categories ? "categories" : detail ? "detail" : create ? "create" : "products");
+    manageCategories?.setAttribute("aria-expanded", String(categories));
+    backToProducts?.setAttribute("aria-expanded", String(!categories));
+    detailNode.hidden = !(detail || create);
   }
   function populateProductCategories(selectedId = "") {
     const select = productForm.elements.categoryId;
@@ -418,16 +492,34 @@
     select.value = selectedId;
     newProduct.disabled = !active.length;
   }
+  function populateProductFilterCategories() {
+    if (!productCategoryFilter) return;
+    const selected = productCategoryFilter.value || "all";
+    productCategoryFilter.replaceChildren(new Option("Todas as categorias", "all"));
+    categoriesCache.slice().sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).forEach(category => productCategoryFilter.add(new Option(category.name, category.id)));
+    productCategoryFilter.value = categoriesCache.some(category => category.id === selected) ? selected : "all";
+  }
   function resetProductForm(message = "") {
     productForm.reset();
     delete productForm.dataset.productId;
     document.getElementById("adminProductFormTitle").textContent = "NOVO PRODUTO EM RASCUNHO.";
     productForm.hidden = true;
+    selectCatalogMode("products");
     productStatus.textContent = message;
     newProduct.focus({ preventScroll: true });
   }
   function openProductForm(product = null) {
     if (!canWriteCatalog) return;
+    selectCatalogMode("create");
+    detailNode.replaceChildren();
+    const toolbar = el("div", "mt-admin-detail-toolbar");
+    const back = el("button", "", "Voltar aos produtos"); back.type = "button";
+    back.addEventListener("click", () => resetProductForm("Cadastro cancelado. Nenhum dado foi alterado."));
+    toolbar.append(back);
+    detailNode.append(toolbar, el("span", "mt-overline", product ? "Editar produto" : "Novo produto"));
+    detailNode.append(el("h4", "mt-admin-form-page-title", product ? "Editar produto" : "Novo produto"));
+    detailNode.append(el("p", "mt-admin-form-page-note", "O produto será salvo como rascunho no catálogo comercial. Versão, preço, mídia, ZIP e publicação continuam nas etapas seguintes."));
+    detailNode.append(productForm);
     productForm.hidden = false;
     productStatus.textContent = "";
     populateProductCategories(product?.categoryId || "");
@@ -499,6 +591,12 @@
     confirm.focus({ preventScroll: true });
     productStatus.textContent = `Confirme o arquivamento de ${product.name}.`;
   }
+  function deleteProductError(error) {
+    if (error.status === 409 || error.body?.error === "admin_state_conflict") return "Este produto possui dependências comerciais e não pode ser excluído. Arquive-o para preservar o histórico e os downloads.";
+    if (error.status === 401 || error.status === 403) return "Sua sessão ou permissão não autoriza a exclusão.";
+    if (error.status === 404) return "O produto não foi encontrado. Atualize o painel.";
+    return "Não foi possível excluir o produto. Nenhum dado foi alterado.";
+  }
   function section(title, rows, empty) {
     const block = el("section", "mt-admin-detail-section");
     block.append(el("h5", "", title));
@@ -544,8 +642,14 @@
     return "Não foi possível atualizar o preço. Tente novamente quando o serviço estiver disponível.";
   }
   function mediaError(error) {
-    if (error.status === 400) return "Confira o caminho interno, o texto alternativo e a ordem da mídia.";
-    if (error.status === 409) return "Esta mídia ou produto não permite a operação solicitada.";
+    const code = error?.body?.error;
+    if (code === "media_storage_unavailable" || code === "storage_unavailable") return "O armazenamento de imagens está indisponível. Nenhuma mídia foi ativada; verifique o provedor de armazenamento e tente novamente.";
+    if (code === "media_object_not_found" || code === "media_upload_not_found") return "A imagem não foi encontrada no armazenamento. O registro foi preservado sem ativação.";
+    if (code === "media_integrity_mismatch" || code === "media_upload_integrity_failed") return "A integridade da imagem não foi confirmada pelo servidor. Selecione o arquivo novamente.";
+    if (code === "invalid_media_data" || code === "invalid_media_upload") return "A imagem precisa ser JPG, PNG, WebP ou AVIF, respeitar o tamanho permitido e conter texto alternativo válido.";
+    if (error?.name === "TypeError" || !error?.status) return "Não foi possível conectar ao armazenamento. Nenhuma mídia foi ativada; verifique a conexão e tente novamente.";
+    if (error.status === 400) return "Confira o tipo, tamanho, texto alternativo e ordem da mídia.";
+    if (error.status === 409) return "Esta mídia ou produto não permite a operação solicitada; nenhum dado foi sobrescrito.";
     if (error.status === 401 || error.status === 403) return "Sua sessão ou permissão não autoriza esta alteração.";
     return "Não foi possível atualizar a mídia. Tente novamente quando o serviço estiver disponível.";
   }
@@ -631,10 +735,11 @@
     const form = el("form", "mt-admin-detail-form mt-admin-media-form");
     form.noValidate = true;
     form.innerHTML = `<h6>${media ? "EDITAR MÍDIA." : "REGISTRAR MÍDIA."}</h6>
-      ${media ? "" : '<label class="admin-description">Imagem<input name="sourceFile" type="file" accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif" required></label><p class="mt-admin-form-note">A chave privada será criada automaticamente pelo servidor.</p>'}
+      ${media ? "" : '<label class="admin-description">Imagem<input name="sourceFile" type="file" accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif" required></label><div class="mt-admin-media-preview" data-media-preview hidden></div><p class="mt-admin-form-note">A chave privada será criada automaticamente pelo servidor.</p>'}
       <label class="admin-description">Texto alternativo<input name="altText" required minlength="2" maxlength="240"></label>
+      ${media ? "" : '<label>Uso da imagem<select name="mediaType"><option value="gallery">Imagem de galeria</option><option value="cover">Capa principal</option></select></label>'}
       <label>Ordem<input name="sortOrder" type="number" required min="0" max="100000" step="1"></label>
-      <p class="mt-admin-form-note">Somente metadados são registrados. Nenhuma imagem é enviada por este formulário.</p>
+      <p class="mt-admin-form-note">A imagem será enviada ao armazenamento privado e só será ativada após confirmação server-side.</p>
       <div class="form-actions"><button class="mt-button" type="submit">Salvar mídia</button><button type="button" data-cancel>Cancelar</button></div>`;
     if (media) {
       form.elements.altText.value = media.altText;
@@ -644,6 +749,9 @@
       form.elements.sourceFile.addEventListener("change", () => {
         const selected = form.elements.sourceFile.files?.[0];
         if (selected && !/\.(?:jpe?g|png|webp|avif)$/iu.test(selected.name)) { form.elements.sourceFile.value = ""; detailStatus("Selecione uma imagem JPG, PNG, WebP ou AVIF.", "error"); }
+        const preview = form.querySelector("[data-media-preview]");
+        if (!preview || !selected) { if (preview) { preview.replaceChildren(); preview.hidden = true; } return; }
+        const url = URL.createObjectURL(selected); const image = el("img", "", ""); image.src = url; image.alt = "Prévia da imagem selecionada"; image.onload = () => URL.revokeObjectURL(url); preview.replaceChildren(image); preview.hidden = false;
       });
     }
     form.querySelector("[data-cancel]").addEventListener("click", onCancel);
@@ -655,16 +763,35 @@
         altText: String(values.get("altText") || "").normalize("NFKC").trim().replace(/\s+/gu, " "),
         sortOrder: Number(values.get("sortOrder")),
       };
-      if (!media) { const selected = form.elements.sourceFile.files?.[0]; if (!selected) { detailStatus("Selecione uma imagem.", "error"); return; } input.sourceName = selected.name; }
+      if (!media) { const selected = form.elements.sourceFile.files?.[0]; if (!selected) { detailStatus("Selecione uma imagem.", "error"); return; } input.sourceName = selected.name; input.mimeType = selected.type; input.sizeBytes = selected.size; }
       const submit = form.querySelector('button[type="submit"]');
       submit.disabled = true; detailStatus("Salvando mídia…");
       try {
-        await mutateCatalog(media ? `/api/admin/media/${encodeURIComponent(media.id)}` : `/api/admin/products/${encodeURIComponent(product.id)}/media`, media ? "PATCH" : "POST", input);
+        if (!media) {
+          const selected = form.elements.sourceFile.files?.[0];
+          const checksumSha256 = await hashFileIncrementally(selected);
+          const mediaType = form.elements.mediaType?.value || "gallery";
+          const started = await mutateCatalog(`/api/admin/products/${encodeURIComponent(product.id)}/media-uploads`, "POST", { requestId: crypto.randomUUID(), ...input, checksumSha256, mediaType });
+          await uploadMediaObject(started.put.url, started.put.headers, selected, (done, total) => detailStatus(`Enviando imagem… ${Math.round(done / total * 100)}%`));
+          await mutateCatalog(`/api/admin/media-uploads/${encodeURIComponent(started.upload.id)}/confirm`, "POST", { requestId: crypto.randomUUID() });
+          await mutateCatalog(`/api/admin/media-uploads/${encodeURIComponent(started.upload.id)}/register`, "POST", { requestId: crypto.randomUUID(), mediaType, altText: input.altText, sortOrder: input.sortOrder });
+        } else await mutateCatalog(`/api/admin/media/${encodeURIComponent(media.id)}`, "PATCH", input);
         await loadDetail(product.id, productTrigger);
-        detailStatus(media ? "Mídia atualizada com sucesso." : "Metadados da mídia registrados sem upload.", "success");
+        detailStatus(media ? "Mídia atualizada com sucesso." : "Imagem enviada e confirmada com integridade.", "success");
       } catch (error) { detailStatus(mediaError(error), "error"); submit.disabled = false; }
     });
     return form;
+  }
+  function uploadMediaObject(url, headers, file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest(); xhr.open("PUT", url, true);
+      Object.entries(headers || {}).forEach(([name, value]) => xhr.setRequestHeader(name, value));
+      xhr.upload.addEventListener("progress", event => { if (event.lengthComputable) onProgress?.(event.loaded, event.total); });
+      xhr.addEventListener("load", () => xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(Object.assign(new Error("media-put-failed"), { status: xhr.status })));
+      xhr.addEventListener("error", () => reject(Object.assign(new Error("media-put-network-failed"), { status: 0 })));
+      xhr.addEventListener("abort", () => reject(Object.assign(new Error("media-put-aborted"), { status: 0 })));
+      xhr.send(file);
+    });
   }
   function fileForm(product, version, file, productTrigger, onCancel) {
     const form = el("form", "mt-admin-detail-form mt-admin-file-form");
@@ -685,7 +812,8 @@
       form.elements.sourceFile.addEventListener("change", async () => {
         const selected = form.elements.sourceFile.files?.[0]; if (!selected) return;
         form.elements.displayName.value = selected.name;
-        form.elements.mimeType.value = selected.type || "application/zip";
+        const detectedMime = (selected.type || "").trim().toLowerCase();
+        form.elements.mimeType.value = detectedMime === "application/x-zip-compressed" ? "application/zip" : (detectedMime || "application/zip");
         form.elements.sizeBytes.value = String(selected.size);
         detailStatus("Calculando SHA-256 do arquivo selecionado…");
         try {
@@ -708,13 +836,23 @@
         checksumSha256: String(values.get("checksumSha256") || "").trim().toLowerCase(),
         sortOrder: Number(values.get("sortOrder")),
       };
-      if (!file) { const selected = form.elements.sourceFile.files?.[0]; if (!selected) { detailStatus("Selecione um arquivo ZIP.", "error"); return; } input.sourceName = selected.name; input.displayName = selected.name; input.sizeBytes = selected.size; }
+      let selectedFile = null;
+      if (!file) { selectedFile = form.elements.sourceFile.files?.[0]; if (!selectedFile) { detailStatus("Selecione um arquivo ZIP.", "error"); return; } input.sourceName = selectedFile.name; input.displayName = selectedFile.name; input.sizeBytes = selectedFile.size; }
       const submit = form.querySelector('button[type="submit"]');
       submit.disabled = true; detailStatus("Salvando metadados do arquivo…");
       try {
-        await mutateCatalog(file ? `/api/admin/files/${encodeURIComponent(file.id)}` : `/api/admin/versions/${encodeURIComponent(version.id)}/files`, file ? "PATCH" : "POST", input);
+        const result = await mutateCatalog(file ? `/api/admin/files/${encodeURIComponent(file.id)}` : `/api/admin/versions/${encodeURIComponent(version.id)}/files`, file ? "PATCH" : "POST", input);
         await loadDetail(product.id, productTrigger);
-        detailStatus(file ? "Metadados do arquivo atualizados." : "Arquivo registrado como somente metadados; nenhum upload foi realizado.", "success");
+        if (file) {
+          detailStatus("Metadados do arquivo atualizados.", "success");
+        } else {
+          const createdFile = result?.file;
+          const panel = createdFile?.id ? detailNode.querySelector(`.mt-admin-upload[data-file-id="${CSS.escape(createdFile.id)}"]`) : null;
+          if (!panel) throw Object.assign(new Error("upload-panel-unavailable"), { status: 503 });
+          multipartFiles.set(createdFile.id, selectedFile);
+          detailStatus("Registro criado. Iniciando upload privado…", "success");
+          panel.querySelector(".mt-admin-upload-start")?.click();
+        }
       } catch (error) { detailStatus(fileError(error), "error"); submit.disabled = false; }
     });
     return form;
@@ -805,7 +943,7 @@
       if (file.status === "active" && ["metadata_only", "verified", "ready"].includes(file.storageStatus)) card.append(renderVerificationPanel(file, product, version, productTrigger));
     }
   }
-  function renderReadiness(readiness) {
+  function renderReadiness(readiness, product, related, productTrigger) {
     const manager = el("section", `mt-admin-detail-section mt-admin-readiness${readiness.ready ? " is-ready" : ""}`);
     manager.append(el("h5", "", "Prontidão para publicação"));
     manager.append(el("strong", "mt-admin-readiness__state", readiness.ready ? "Pronto para publicação" : "Configuração incompleta"));
@@ -814,6 +952,30 @@
       const list = el("ul", "mt-admin-readiness__list");
       for (const item of readiness.blockers || []) list.append(el("li", "", blockers[item] || item));
       manager.append(list, el("p", "mt-admin-form-note", "Arquivos em estado somente metadados não contam como prontos para entrega."));
+    }
+    if (canPublishCatalog && product.status !== "published") {
+      const candidates = (related || []).map(entry => entry.version).filter(version => version.status !== "retired" && !version.lockedAt);
+      const hardBlockers = (readiness.blockers || []).filter(item => item !== "current_version_missing");
+      const box = el("div", "mt-admin-publish-box");
+      const versionLabel = el("label", "admin-description", "Versão para publicar");
+      const select = document.createElement("select"); select.name = "publishVersion"; select.required = true;
+      select.append(el("option", "", "Selecione uma versão…"));
+      for (const version of candidates) { const option = el("option", "", `Versão ${version.versionLabel} · ${label(version.status)}`); option.value = version.id; select.append(option); }
+      versionLabel.append(select); box.append(versionLabel);
+      const action = el("button", "mt-button", "Publicar produto"); action.type = "button"; action.disabled = hardBlockers.length > 0 || !candidates.length;
+      const hint = hardBlockers.length ? el("p", "mt-admin-form-note", "Resolva os bloqueios acima antes de publicar.") : el("p", "mt-admin-form-note", "A publicação define esta versão como atual e altera o produto para publicado após confirmação do servidor.");
+      action.addEventListener("click", () => {
+        const version = candidates.find(item => item.id === select.value);
+        if (!version) { detailStatus("Selecione explicitamente a versão que será publicada.", "error"); select.focus(); return; }
+        const requestId = crypto.randomUUID();
+        confirmDetailAction(box, `Confirmar publicação de “${product.name}” · versão ${version.versionLabel}`, async () => {
+          action.disabled = true; detailStatus("Publicando produto…");
+          await mutateCatalog(`/api/admin/products/${encodeURIComponent(product.id)}/publish`, "POST", { requestId, versionId: version.id }, "catalog:publish");
+          await refreshProducts();
+          await loadDetail(product.id, productTrigger); detailStatus("Produto publicado e versão atual definida pelo servidor.", "success");
+        }, () => detailStatus("Publicação cancelada."), productError);
+      });
+      box.append(action, hint); manager.append(box);
     }
     return manager;
   }
@@ -918,9 +1080,12 @@
     container.append(confirm, cancel); confirm.focus();
   }
   async function loadDetail(productId, trigger) {
+    selectCatalogMode("detail");
+    detailNode.hidden = true;
     const current = ++run;
     detailNode.setAttribute("aria-busy", "true");
     detailNode.replaceChildren(el("h4", "", "Detalhes do produto"), el("p", "", "Atualizando autorização e carregando dados…"));
+    detailNode.hidden = false;
     try {
       await authorize();
       const [productBody, versionsBody, mediaBody, readinessBody] = await Promise.all([
@@ -940,15 +1105,42 @@
       const product = productBody.product;
       const readiness = readinessBody.readiness;
       detailNode.replaceChildren();
-      detailNode.append(el("h4", "", product.name), el("p", "", product.description), dataRow("Estado", label(product.status)), dataRow("Slug", product.slug));
-      detailNode.append(renderReadiness(readiness));
-      detailNode.append(renderMediaManager(product, mediaBody.items || [], trigger));
-      detailNode.append(renderVersionManager(product, related, trigger));
+      detailNode.hidden = false;
+      const detailShell = el("div", "mt-admin-product-detail-shell");
+      const detailToolbar = el("div", "mt-admin-detail-toolbar");
+      const back = el("button", "", "Voltar para produtos"); back.type = "button";
+      back.addEventListener("click", () => { selectCatalogMode("products"); trigger.focus({ preventScroll: true }); });
+      detailToolbar.append(back);
+      if (canWriteCatalog && product.status === "draft") {
+        const remove = el("button", "mt-admin-danger mt-admin-delete-product", "Excluir produto"); remove.type = "button";
+        remove.addEventListener("click", () => confirmDetailAction(detailToolbar, `Excluir definitivamente “${product.name}”?`, async () => {
+          await mutateCatalog(`/api/admin/products/${encodeURIComponent(product.id)}`, "DELETE", {});
+          await refreshProducts();
+          detailNode.replaceChildren();
+          selectCatalogMode("products");
+          productStatus.textContent = "Rascunho excluído do catálogo. Nenhum arquivo de armazenamento foi removido automaticamente.";
+        }, () => detailStatus("Exclusão cancelada. Nenhum dado foi alterado."), deleteProductError));
+        detailToolbar.append(remove);
+      }
+      const intro = el("header", "mt-admin-detail-hero");
+      const cover = el("div", "mt-admin-detail-cover", "Sem capa");
+      const introCopy = el("div", "mt-admin-detail-hero__copy");
+      const category = categoriesCache.find(item => item.id === product.categoryId);
+      introCopy.append(el("span", "mt-overline", "Produto comercial"), el("h4", "", product.name), el("p", "", product.description || "Sem descrição cadastrada."));
+      const badges = el("div", "mt-admin-detail-badges"); badges.append(el("span", "mt-admin-product-card__category", category?.name || "Categoria não informada"), el("span", `mt-admin-product-card__status is-${product.status}`, label(product.status))); introCopy.append(badges);
+      intro.append(cover, introCopy);
+      const summaryGrid = el("div", "mt-admin-detail-summary");
+      summaryGrid.append(dataRow("Estado", label(product.status)), dataRow("Slug", product.slug), dataRow("Mídias", String((mediaBody.items || []).length)), dataRow("Versões", String(related.length)));
+      const sections = el("div", "mt-admin-detail-sections");
+      sections.append(renderReadiness(readiness, product, related, trigger), renderMediaManager(product, mediaBody.items || [], trigger), renderVersionManager(product, related, trigger));
+      detailShell.append(detailToolbar, intro, summaryGrid, sections);
+      detailNode.append(detailShell);
+      loadProductCover(product, cover);
       trigger.focus({ preventScroll: true });
     } catch (error) {
       if (current !== run) return;
       if (error.status === 401 || error.status === 403) setState("denied", "Acesso administrativo indisponível", "Sua sessão ou permissão não autoriza mais esta consulta.");
-      else detailNode.replaceChildren(el("h4", "", "Não foi possível carregar os detalhes"), el("p", "", "Tente novamente quando o serviço administrativo estiver disponível."));
+      else { detailNode.hidden = false; detailNode.replaceChildren(el("h4", "", "Não foi possível carregar os detalhes"), el("p", "", "Tente novamente quando o serviço administrativo estiver disponível.")); }
     } finally { if (current === run) detailNode.removeAttribute("aria-busy"); }
   }
   async function loadPanel() {
@@ -971,10 +1163,18 @@
       connectedProductTotal = products.total || 0;
       if (current !== run) return;
       renderSummary(access, categories.total || 0, products.total || 0);
+      selectCatalogMode("products");
+      detailNode.hidden = true;
       renderCategories(categories.items || []);
       populateProductCategories();
       renderProducts(products.items || []);
+      populateProductFilterCategories();
+      categories.items?.forEach((category, index) => {
+        const target = categoriesNode.children[index]?.querySelector(".mt-admin-category-thumb");
+        if (target) loadCategoryCover(category, target);
+      });
       detailNode.replaceChildren(el("h4", "", "Detalhes do produto"), el("p", "", products.items?.length ? "Selecione um produto para consultar os dados relacionados." : "O catálogo comercial ainda está vazio."));
+      selectAdminView("overview");
       state.hidden = true;
       content.hidden = false;
     } catch (error) {
@@ -992,6 +1192,45 @@
   cancelCategory.addEventListener("click", () => resetCategoryForm("Edição cancelada. Nenhum dado foi alterado."));
   newProduct.addEventListener("click", () => openProductForm());
   cancelProduct.addEventListener("click", () => resetProductForm("Edição cancelada. Nenhum dado foi alterado."));
+  adminNav.forEach(button => button.addEventListener("click", () => selectAdminView(button.dataset.adminView)));
+  document.querySelectorAll("[data-admin-jump]").forEach(button => button.addEventListener("click", () => {
+    selectAdminView("products");
+    selectCatalogMode(button.dataset.adminJump === "categories" ? "categories" : "products");
+  }));
+  productsNode.addEventListener("click", event => {
+    const target = event.target.closest("[data-product-id]");
+    if (!target || !productsNode.contains(target)) return;
+    event.stopPropagation();
+    const product = productsCache.find(item => item.id === target.dataset.productId);
+    if (product) loadDetail(product.id, target);
+  });
+  manageCategories?.addEventListener("click", () => selectCatalogMode("categories"));
+  backToProducts?.addEventListener("click", () => selectCatalogMode("products"));
+  adminNav.forEach((button, index) => button.addEventListener("keydown", event => {
+    if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const offset = event.key === 'Home' ? 0 : event.key === 'End' ? adminNav.length - 1 : (index + (event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1) + adminNav.length) % adminNav.length;
+    const next = adminNav[offset];
+    selectAdminView(next.dataset.adminView);
+    next.focus();
+  }));
+  productSearch?.addEventListener("input", () => renderProducts(productsCache));
+  productCategoryFilter?.addEventListener("change", () => renderProducts(productsCache));
+  function closeStatusMenu() { if (!productStatusMenu || !productStatusTrigger) return; productStatusMenu.hidden = true; productStatusTrigger.setAttribute("aria-expanded", "false"); }
+  function setStatusFilter(value) {
+    if (!productStatusFilter) return;
+    productStatusFilter.value = value;
+    const option = productStatusMenu?.querySelector(`[data-status-value="${CSS.escape(value)}"]`);
+    if (productStatusTrigger && option) productStatusTrigger.replaceChildren(document.createTextNode(option.textContent), el("span", "", "⌄"));
+    productStatusMenu?.querySelectorAll('[role="option"]').forEach(item => item.setAttribute("aria-selected", String(item === option)));
+    closeStatusMenu(); renderProducts(productsCache);
+  }
+  productStatusTrigger?.addEventListener("click", () => { const open = productStatusMenu && productStatusMenu.hidden; if (productStatusMenu) productStatusMenu.hidden = !open; productStatusTrigger.setAttribute("aria-expanded", String(Boolean(open))); });
+  productStatusMenu?.addEventListener("click", event => { const option = event.target.closest("[data-status-value]"); if (option) setStatusFilter(option.dataset.statusValue); });
+  productStatusTrigger?.addEventListener("keydown", event => { if (["ArrowDown", "Enter", " "].includes(event.key)) { event.preventDefault(); productStatusMenu.hidden = false; productStatusTrigger.setAttribute("aria-expanded", "true"); productStatusMenu.querySelector('[role="option"]')?.focus(); } if (event.key === "Escape") closeStatusMenu(); });
+  productStatusMenu?.querySelectorAll('[role="option"]').forEach(option => { option.tabIndex = 0; option.addEventListener("keydown", event => { if (["Enter", " "].includes(event.key)) { event.preventDefault(); setStatusFilter(option.dataset.statusValue); productStatusTrigger?.focus(); } if (event.key === "Escape") { closeStatusMenu(); productStatusTrigger?.focus(); } }); });
+  productStatusFilter?.addEventListener("change", () => setStatusFilter(productStatusFilter.value));
+  document.addEventListener("click", event => { if (productStatusMenu && productStatusTrigger && !event.target.closest(".mt-admin-status-field")) closeStatusMenu(); });
   categoryForm.addEventListener("submit", event => {
     event.preventDefault();
     categoryForm.elements.slug.value = String(categoryForm.elements.slug.value || "").normalize("NFKD").replace(/[\u0300-\u036f]/gu, "").toLowerCase().trim().replace(/[^a-z0-9]+/gu, "-").replace(/^-+|-+$/gu, "").replace(/-{2,}/gu, "-");

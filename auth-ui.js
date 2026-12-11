@@ -588,7 +588,7 @@
           try {
             let paymentResponse = await api(`/api/orders/${order.id}/payment`);
             let payment = paymentResponse.response.ok ? paymentResponse.body.payment : null;
-            if (!payment || ["expired", "failed", "cancelled"].includes(payment.status)) {
+            if (!payment || ["expired", "failed", "cancelled"].includes(payment.status) || (payment.status === "creating" && !payment.providerPaymentId && !payment.provider_payment_id)) {
               paymentStatus.textContent = "Gerando uma nova cobrança Pix…";
               const created = await api(`/api/orders/${order.id}/pix`, { method: "POST", data: { requestId: crypto.randomUUID() } });
               if (!created.response.ok) throw new Error(created.body.error || "pix_failed");
@@ -599,6 +599,7 @@
             const pix = document.createElement("div");
             pix.className = "mt-order-history__pix";
             const label = document.createElement("strong"); label.textContent = "PAGUE COM PIX";
+            if (location.hostname === "127.0.0.1" || location.hostname === "localhost") { const mock = document.createElement("small"); mock.textContent = "Pagamento simulado — ambiente de testes."; mock.className = "mt-commerce__mock-note"; pix.append(mock); }
             const code = document.createElement("textarea"); code.readOnly = true; code.rows = 3; code.value = payment.qrCode || ""; code.setAttribute("aria-label", "Pix copia e cola");
             const copy = document.createElement("button"); copy.type = "button"; copy.className = "mt-button mt-button--outline"; copy.textContent = "Copiar código Pix"; copy.disabled = !code.value;
             copy.addEventListener("click", async () => { if (!code.value) return; await navigator.clipboard.writeText(code.value); copy.textContent = "Código copiado"; setTimeout(() => { copy.textContent = "Copiar código Pix"; }, 1800); });

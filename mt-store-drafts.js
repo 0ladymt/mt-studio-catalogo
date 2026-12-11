@@ -94,6 +94,7 @@
   function render() {
     list.replaceChildren();
     const shop = document.getElementById("mtShopDrafts");
+    if (!shop) return;
     const loading = document.getElementById("shopLoading");
     const emptyCollection = document.getElementById("shopEmptyCollection");
     const noResults = document.getElementById("shopNoResults");
@@ -289,7 +290,7 @@
         e.target.value = "";
       }
     });
-  document.getElementById("shopCategoryFilters").addEventListener("click",e=>{
+  document.getElementById("shopCategoryFilters")?.addEventListener("click",e=>{
     const button=e.target.closest("[data-shop-category]");if(!button)return;
     categoryFilter=button.dataset.shopCategory;
     document.querySelectorAll("[data-shop-category]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));render();
