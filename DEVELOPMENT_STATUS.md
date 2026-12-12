@@ -167,3 +167,95 @@ Não foi criado commit. O checkpoint futuro deve separar: (1) infraestrutura/sto
 - A exceção legada de `mt-store-drafts.js` foi corrigida com guardas para elementos ausentes após a consolidação da vitrine; nenhum dado local é removido.
 - Como abordagem definitiva, a listagem administrativa agora pode retornar `coverUrl` temporária já assinada pelo BFF, usando a mesma rotina privada da vitrine pública. A chave só é assinada quando pertence ao prefixo do próprio produto (`products/<productId>/media/`); URLs não resolvidas retornam `null` e não são tratadas como capa disponível.
 - O frontend prioriza `coverUrl` e usa elemento `<img>` convencional; o carregador secundário permanece apenas como compatibilidade. A validação real no navegador após esta mudança ainda está pendente.
+
+## Editor guiado — primeira implementação funcional (2026-12-11)
+
+- A etapa Informações mantém criação/edição de rascunhos, validação de campos e retomada pelo PostgreSQL. O slug agora é sugerido automaticamente a partir do nome para novos produtos, permanecendo editável.
+- Foi adicionada ação “Criar categoria” dentro do cadastro, reutilizando a tela e os endpoints existentes de categorias sem criar registros automaticamente.
+- As etapas Imagens, Arquivos, Preço e Revisão reutilizam os fluxos técnicos já existentes no detalhe do produto: upload privado, multipart, verificação, versões, preços, prontidão e publicação continuam sujeitos às validações do backend.
+- Não houve alteração no PACK ROUPAS BASE, em credenciais, pedidos, direitos de download ou objetos R2. A pendência da miniatura administrativa permanece suspensa.
+- Validação técnica: 187/187 testes da API, TypeScript, testes do site, 360 modelos, 7 projetos, build da API, build público e `git diff --check` aprovados. A validação ponta a ponta com arquivo descartável ainda requer execução manual autorizada no navegador; nenhum produto de teste foi criado nesta rodada.
+
+## Editor guiado — navegação funcional das cinco etapas (2026-12-11)
+
+- O detalhe administrativo passou a apresentar navegação própria entre Informações, Imagens, Arquivo, Preço e Revisão. Cada etapa alterna os blocos reais já conectados aos endpoints existentes; não há resultados simulados.
+- Informações mantém o rascunho e a retomada; Imagens mantém seleção, prévia, upload privado, capa e galeria; Arquivo mantém versão, multipart e verificação; Preço mantém vigência e histórico; Revisão mantém prontidão e publicação com confirmação explícita.
+- Foi adicionada ação de criação de categoria dentro do cadastro e sugestão de slug para novos produtos.
+- A validação automatizada permanece aprovada: 187 testes da API, suíte do site, TypeScript, builds e `git diff --check`. Ainda não foi criado produto descartável nem executado upload real no navegador nesta rodada; essa é a próxima validação necessária antes do checkpoint.
+
+## Editor guiado — imagens em lote (2026-12-11)
+
+- O formulário de Imagens foi simplificado: seleção múltipla, prévias locais, primeira imagem sugerida como capa, imagens seguintes como galeria, ordem automática, texto alternativo opcional com sugestão pelo nome do arquivo e mensagens de progresso em português.
+- O envio continua usando os endpoints privados existentes (`media-uploads`, confirmação e registro), com checksum calculado no navegador e confirmação server-side; falhas deixam a operação disponível para nova tentativa.
+- Substituição/edição e remoção continuam disponíveis na gestão avançada existente. O upload real ainda não foi validado com arquivo descartável.
+- A suíte técnica teve uma falha transitória de timeout (5s) no teste de multipart R2 durante a execução; TypeScript, build da API, build público e demais validações concluíram. O teste deve ser repetido antes do próximo checkpoint.
+
+## Editor guiado — sincronização do frontend servido (2026-12-11)
+
+- A causa da divergência entre código e navegador foi confirmada: `scripts/local-static-server.mjs` serve exclusivamente `dist/`, enquanto o inicializador só reconstruía `dist` quando `dist/index.html` não existia. Alterações recentes em `index.html`, `admin-connected.js` e `style.css` podiam não chegar ao navegador.
+- `INICIAR-MT-STUDIO.bat`/`scripts/start-mt-studio.ps1` agora executa `npm run build:public` em toda inicialização; se a porta 4173 já estiver ativa, o servidor reutiliza o `dist` atualizado sem mascarar divergências.
+- Foi incluído o marcador discreto `v20261211.2` no painel administrativo e o atributo `data-mt-frontend-version` para confirmação visual da versão servida.
+- O teste multipart R2, executado isoladamente, passou 12/12 em 1,63s; a falha anterior foi instabilidade/timeout do primeiro ciclo da suíte, não regressão reproduzida.
+- A classificação `is_test` não pode ser alterada pelo editor atual porque os RPCs de criação/edição existentes não aceitam esse campo. Não foi feita alteração direta no banco nem criado produto duplicado; essa é uma pendência de contrato/migration que requer decisão explícita.
+
+## Classificação segura de produtos de teste (2026-12-11)
+
+- Foi criado o contrato `POST /api/admin/products/:id/test-classification`, restrito a `catalog:write`, com idempotência por `requestId`, bloqueio para produtos não rascunho ou com histórico de pedidos e auditoria append-only.
+- A migration `202612110003_admin_test_product_classification_rpc.sql` adiciona o RPC `admin_set_product_test_classification` usando `require_catalog_writer`; nenhum dado local foi alterado automaticamente nesta execução.
+- O editor agora oferece a classificação “Produto de teste” nas opções avançadas e chama o endpoint separado após salvar o rascunho, sem enviar o campo indevidamente aos RPCs antigos.
+- O isolamento público/carrinho/pedidos continua protegido pela estrutura `is_test` existente.
+- O rascunho `MT STUDIO — TESTE DE CADASTRO` ainda não foi classificado porque a nova migration/RPC precisa ser aplicada no Supabase local e o registro precisa ser localizado por slug sem risco de duplicidade. Essa aplicação deve ocorrer antes da validação manual.
+- TypeScript, 187/187 testes da API, testes do site, builds e `git diff --check` aprovados.
+
+## Aplicação local da classificação — bloqueio operacional (2026-12-11)
+
+- As portas locais 54321 (Supabase API), 54322 (Postgres) e 8787 (BFF) respondem nesta sessão.
+- A proprietária confirmou posteriormente a aplicação manual da migration `202612110003_admin_test_product_classification_rpc.sql` no Supabase local; o histórico local registra a aplicação com sucesso. O rascunho `MT STUDIO — TESTE DE CADASTRO` ainda não teve sua classificação confirmada nesta sessão. O PACK ROUPAS BASE permaneceu intocado.
+- Procedimento seguro no Windows, fora desta restrição: executar `supabase migration up` (ou `INICIAR-MT-STUDIO.bat` após liberar o Docker Desktop), confirmar a migration no histórico e então usar o endpoint autenticado `POST /api/admin/products/<id>/test-classification` com `isTest:true`. Nenhuma credencial deve ser informada no chat.
+
+## Arquitetura visual administrativa — primeira rodada aprovada (2026-12-12)
+
+- A listagem de Produtos passou a iniciar em tabela comercial, mantendo a alternância para grade. Os dados exibidos continuam vindo da API, sem indicadores fictícios.
+- O shell administrativo recebeu refinamentos de superfície, contraste, densidade, cabeçalho e marcador discreto de versão `v20261211.2`.
+- O editor mantém tela dedicada, navegação entre cinco etapas e separação visual dos blocos de Informações, Imagens, Arquivo, Preço e Revisão. A etapa de Imagens mantém seleção múltipla e upload privado real.
+- A vitrine pública não foi modificada. A investigação da capa do PACK ROUPAS BASE continua suspensa.
+- Validação técnica: API 187/187, TypeScript, testes do site, 360 modelos, 7 projetos, build da API, build público e `git diff --check` aprovados. A validação visual em navegador real continua necessária antes de qualquer checkpoint desta rodada.
+
+## Reconstrução visual administrativa — rodada estrutural (2026-12-12)
+
+- O shell administrativo foi reestruturado visualmente com sidebar independente, cabeçalho compacto, área principal própria e navegação contextual. A listagem comercial agora privilegia tabela densa, com grade opcional.
+- O detalhe do produto recebeu navegação de etapas independente da listagem, mantendo os endpoints e operações avançadas existentes separados do fluxo comercial.
+- O visual utiliza superfícies escuras, bordas neutras, roxo restrito a seleção/ações e responsividade específica para tablet/celular. A loja pública não foi alterada.
+- Esta rodada ainda requer captura em navegador real para aprovação visual; não deve ser considerada aprovada apenas pelos testes automatizados.
+
+## Correções de regressão do shell administrativo — v20261212.1 (2026-12-12)
+
+- Corrigida a navegação Categorias → Produtos: os eventos da sidebar agora atualizam simultaneamente a seção ativa e o modo interno do catálogo, eliminando o estado em que Produtos ficava selecionado com o conteúdo de Categorias.
+- O CSS passou a isolar explicitamente os modos Grade e Tabela. A grade usa cards verticais com thumbnail no topo, conteúdo flexível e ações acessíveis; a tabela mantém linhas compactas e não reutiliza regras estruturais da grade.
+- Neutralizada a largura especial aplicada apenas quando Produtos estava ativo, mantendo a mesma geometria do AdminShell, sidebar e área de conteúdo nas demais seções. Também foram ajustados overflow do cabeçalho, etiquetas “Em breve” e escala dos títulos administrativos.
+- O marcador servido foi atualizado para `v20261212.1`; o cache-busting do `admin-connected.js` acompanha a mesma versão.
+- Testes de regressão foram ampliados para verificar sincronização da navegação, existência de um único cabeçalho/sidebar no HTML e presença do marcador. A validação visual em navegador real ainda deve ser conferida antes de aprovação final.
+
+## Grade administrativa independente — v20261212.2 (2026-12-12)
+
+- A Grade deixou de reutilizar a estrutura horizontal da Tabela. `admin-connected.js` agora cria `mt-admin-product-grid-card` e `mt-admin-product-table-row` separadamente, com capa, metadados, descrição e ações organizados verticalmente na Grade.
+- A barra de filtros foi compactada e recebeu quebra responsiva; títulos administrativos passaram a usar a mesma família, peso, escala e capitalização, sem pontos decorativos. O cabeçalho recebeu espaçamento e overflow explícitos para não cortar “Área restrita”.
+- Foi criado um fixture visual temporário com dados sintéticos fora da aplicação comercial. A inspeção em navegador real confirmou `display:flex`, `flex-direction:column`, capa em largura total e conteúdo vertical nos cards; o fixture foi removido após a captura.
+- O marcador e o cache-busting foram atualizados para `v20261212.2`; `dist` foi reconstruído sem dados sintéticos.
+- Validação técnica: 187/187 testes da API, TypeScript, testes do site, 360 modelos, 7 projetos, build público e `git diff --check` aprovados. A sessão autenticada da proprietária não foi reutilizada nesta execução; a validação visual foi feita isoladamente com dados sintéticos, sem tocar em produtos comerciais.
+
+## Integração real da Grade administrativa — v20261212.3 (2026-12-12)
+
+- A regressão foi rastreada no contexto completo: a aplicação real agora gera classes exclusivas `mt-admin-product-grid-card`/`mt-admin-product-table-row`; a Grade computa `display:flex`, `flex-direction:column`, largura integral da capa e conteúdo vertical, sem herdar a estrutura horizontal da Tabela.
+- O teste de integração usa o `index.html`, `style.css` e `admin-connected.js` reais, com respostas sintéticas interceptadas apenas no fixture automatizado. Foram exercitados produtos com nome longo, nome curto, publicados, rascunhos, com e sem capa, versões/preços e estados de arquivo. O nome “MT STUDIO — TESTE DE CADASTRO” ocupou 187px de largura por 69px de altura, sem overflow ou uma letra por linha.
+- A causa do ícone sobre o placeholder foi confirmada nos estilos computados: a regra compacta sobrescrevia o `padding-left` do input. O campo agora reserva 36px e posiciona o ícone sem sobreposição.
+- O marcador/cache-busting passou para `v20261212.3`; `dist` foi reconstruído e o fixture removido ao final da validação.
+- Validação: 187/187 testes da API, TypeScript, build da API, build público, testes do site (360 modelos/7 projetos), integração do AdminShell real e `git diff --check`. A confirmação final com a conta autenticada da proprietária continua sendo o passo visual de aceite.
+
+## Checkpoint aprovado da estrutura administrativa — v20261212.3 (2026-12-12)
+
+- A proprietária validou no navegador autenticado a Grade, Tabela, navegação entre Produtos/Categorias, AdminShell, cabeçalho, filtros e tipografia. A estrutura vertical da Grade e a correção do campo de pesquisa foram aprovadas.
+- O fixture de integração permanece apenas como ferramenta de teste (`scripts/prepare-admin-integration-fixture.mjs`) e não é copiado pelo `build-public`; nenhum dado sintético é disponibilizado no build comercial.
+- A migration `202612110003_admin_test_product_classification_rpc.sql` permanece aplicada no Supabase local conforme confirmação anterior. A classificação efetiva do rascunho `MT STUDIO — TESTE DE CADASTRO` continua pendente para a próxima etapa.
+- A pendência da capa administrativa do PACK ROUPAS BASE permanece documentada e suspensa; R2 e vitrine pública não foram alterados nesta rodada.
+- Não foram incluídos arquivos de ambiente, credenciais, tokens, URLs assinadas, backups, ZIPs ou objetos privados.
