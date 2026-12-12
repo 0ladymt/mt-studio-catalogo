@@ -17,6 +17,7 @@
   const productStatus = document.getElementById("adminProductStatus");
   const newProduct = document.getElementById("adminNewProduct");
   const cancelProduct = document.getElementById("adminCancelProduct");
+  const inlineNewCategory = document.getElementById("adminInlineNewCategory");
   const productSearch = document.getElementById("adminProductSearch");
   const productStatusFilter = document.getElementById("adminProductStatusFilter");
   const productStatusTrigger = document.getElementById("adminProductStatusTrigger");
@@ -46,7 +47,7 @@
   let activeAccess = null;
   let connectedCategoryTotal = 0;
   let connectedProductTotal = 0;
-  let productView = "grid";
+  let productView = "table";
   let editorStep = 1;
   function setEditorStep(step) {
     const next = Math.max(1, Math.min(5, Number(step) || 1));
@@ -396,7 +397,7 @@
     categoryForm.reset();
     categoryForm.elements.sortOrder.value = "0";
     delete categoryForm.dataset.categoryId;
-    document.getElementById("adminCategoryFormTitle").textContent = "NOVA CATEGORIA.";
+    document.getElementById("adminCategoryFormTitle").textContent = "Nova categoria";
     categoryForm.hidden = true;
     categoryStatus.textContent = message;
     newCategory.focus({ preventScroll: true });
@@ -407,11 +408,11 @@
     categoryStatus.textContent = "";
     if (category) {
       categoryForm.dataset.categoryId = category.id;
-      document.getElementById("adminCategoryFormTitle").textContent = "EDITAR CATEGORIA.";
+      document.getElementById("adminCategoryFormTitle").textContent = "Editar categoria";
       for (const key of ["name", "slug", "sortOrder", "status", "description"]) categoryForm.elements[key].value = category[key] ?? "";
     } else {
       categoryForm.reset(); categoryForm.elements.sortOrder.value = "0"; delete categoryForm.dataset.categoryId;
-      document.getElementById("adminCategoryFormTitle").textContent = "NOVA CATEGORIA.";
+      document.getElementById("adminCategoryFormTitle").textContent = "Nova categoria";
     }
     categoryForm.elements.name.focus({ preventScroll: true });
   }
@@ -446,6 +447,54 @@
       }
     } finally { trigger.disabled = false; }
   }
+  function productMeta(product, category) {
+    const meta = el("div", "mt-admin-product-card__meta");
+    meta.append(
+      el("span", "mt-admin-product-card__category", category?.name || "Categoria não informada"),
+      el("span", `mt-admin-product-card__status is-${product.status}`, label(product.status)),
+    );
+    if (product.isTest) meta.append(el("span", "mt-admin-product-card__test", "Produto de teste"));
+    if (product.currentVersionLabel) meta.append(el("span", "mt-admin-product-card__version", `Versão ${product.currentVersionLabel}`));
+    if (product.currentPriceCents != null) meta.append(el("span", "mt-admin-product-card__price", product.currentPriceCurrency === "BRL" ? money(product.currentPriceCents) : `${product.currentPriceCents} ${product.currentPriceCurrency || ""}`));
+    const fileLabel = { ready: "Pronto para entrega", verified: "Em processamento", metadata_only: "Aguardando arquivo", failed: "Falha na verificação" }[product.currentFileStatus] || "Aguardando arquivo";
+    meta.append(el("span", "mt-admin-product-card__file", fileLabel));
+    return meta;
+  }
+  function productActions(product) {
+    const actions = el("div", "mt-admin-product-card__actions");
+    const open = el("button", "mt-admin-product-open", "Abrir detalhes"); open.type = "button"; open.dataset.productId = product.id;
+    actions.append(open);
+    if (canWriteCatalog && product.status === "draft") {
+      const edit = el("button", "", "Editar"); edit.type = "button";
+      edit.addEventListener("click", () => openProductForm(product));
+      const archive = el("button", "", "Arquivar"); archive.type = "button";
+      archive.addEventListener("click", () => confirmProductArchive(product, actions));
+      actions.append(edit, archive);
+    }
+    return actions;
+  }
+  function renderProductGridCard(product) {
+    const category = categoriesCache.find(item => item.id === product.categoryId);
+    const card = el("article", "mt-admin-product-grid-card"); card.dataset.productId = product.id;
+    const media = el("div", "mt-admin-product-grid-card__media", "Sem capa"); media.setAttribute("aria-label", `Capa de ${product.name}`);
+    const content = el("div", "mt-admin-product-grid-card__content");
+    const title = el("h4", "", product.name);
+    const description = el("p", "", product.description || "Sem descrição cadastrada.");
+    content.append(productMeta(product, category), title, description);
+    card.append(media, content, productActions(product));
+    productsNode.append(card);
+    loadProductCover(product, media);
+  }
+  function renderProductTableRow(product) {
+    const category = categoriesCache.find(item => item.id === product.categoryId);
+    const row = el("article", "mt-admin-product-table-row"); row.dataset.productId = product.id;
+    const media = el("div", "mt-admin-product-table-row__media", "Sem capa"); media.setAttribute("aria-label", `Capa de ${product.name}`);
+    const content = el("div", "mt-admin-product-table-row__content");
+    content.append(el("h4", "", product.name), productMeta(product, category));
+    row.append(media, content, productActions(product));
+    productsNode.append(row);
+    loadProductCover(product, media);
+  }
   function renderProducts(items) {
     productsCache = items;
     productsNode.replaceChildren();
@@ -453,36 +502,7 @@
     const visible=items.filter(product=>(classification==="all"||(classification==="test"?product.isTest!==false:product.isTest!==true))&&(status==="all"||product.status===status)&&(categoryId==="all"||product.categoryId===categoryId)&&(!query||product.name.toLocaleLowerCase("pt-BR").includes(query)));
     productsNode.dataset.view = productView;
     if (!visible.length) return productsNode.append(el("p", "mt-admin-read-empty", items.length ? "Nenhum produto corresponde aos filtros." : "Nenhum produto cadastrado no banco."));
-    for (const product of visible) {
-      const row = el("article", "mt-admin-product-card"); row.dataset.productId = product.id;
-      const media = el("div", "mt-admin-product-card__media", "Sem capa"); media.setAttribute("aria-label", `Capa de ${product.name}`);
-      const body = el("div", "mt-admin-product-card__body");
-      const category = categoriesCache.find(item => item.id === product.categoryId);
-      const categoryTag = el("span", "mt-admin-product-card__category", category?.name || "Categoria não informada");
-      const title = el("h4", "", product.name);
-      const statusBadge = el("span", `mt-admin-product-card__status is-${product.status}`, label(product.status));
-      const description = el("p", "", product.description || "Sem descrição cadastrada.");
-      const meta = el("div", "mt-admin-product-card__meta");
-      meta.append(categoryTag, statusBadge);
-      if (product.isTest) meta.append(el("span", "mt-admin-product-card__test", "Produto de teste"));
-      if (product.currentVersionLabel) meta.append(el("span", "mt-admin-product-card__version", `Versão ${product.currentVersionLabel}`));
-      if (product.currentPriceCents != null) meta.append(el("span", "mt-admin-product-card__price", product.currentPriceCurrency === "BRL" ? money(product.currentPriceCents) : `${product.currentPriceCents} ${product.currentPriceCurrency || ""}`));
-      const fileLabel = { ready: "Pronto para entrega", verified: "Em processamento", metadata_only: "Aguardando arquivo", failed: "Falha na verificação" }[product.currentFileStatus] || "Aguardando arquivo";
-      meta.append(el("span", "mt-admin-product-card__file", fileLabel));
-      const open = el("button", "mt-admin-product-open", "Abrir detalhes"); open.type = "button"; open.dataset.productId = product.id;
-      body.append(meta, title, description, open);
-      row.append(media, body);
-      if (canWriteCatalog && product.status === "draft") {
-        const actions = el("div", "mt-admin-product-card__actions");
-        const edit = el("button", "", "Editar"); edit.type = "button";
-        edit.addEventListener("click", () => openProductForm(product));
-        const archive = el("button", "", "Arquivar"); archive.type = "button";
-        archive.addEventListener("click", () => confirmProductArchive(product, actions));
-        actions.append(edit, archive); row.append(actions);
-      }
-      productsNode.append(row);
-      loadProductCover(product, media);
-    }
+    for (const product of visible) productView === "grid" ? renderProductGridCard(product) : renderProductTableRow(product);
   }
   async function loadProductCover(product, target) {
     try {
@@ -514,7 +534,10 @@
   function selectAdminView(view) {
     const known = view === "categories" ? "products" : adminPanels.some(panel => panel.dataset.adminPanel === view) ? view : "overview";
     document.getElementById("page-admin")?.classList.toggle("admin-products-active", known === "products");
-    catalogColumn?.setAttribute("data-catalog-mode", view === "categories" ? "categories" : catalogColumn?.dataset.catalogMode || "products");
+    // A seleção da sidebar e o modo interno do catálogo formam uma única
+    // transição. Isso também cobre teclado, atalhos e navegação repetida.
+    if (view === "categories") selectCatalogMode("categories");
+    else if (view === "products") selectCatalogMode("products");
     adminNav.forEach(button => {
       const active=button.dataset.adminView===view;
       button.classList.toggle("is-active",active);
@@ -569,7 +592,7 @@
   function resetProductForm(message = "") {
     productForm.reset();
     delete productForm.dataset.productId;
-    document.getElementById("adminProductFormTitle").textContent = "NOVO PRODUTO EM RASCUNHO.";
+    document.getElementById("adminProductFormTitle").textContent = "Novo produto em rascunho";
     productForm.hidden = true;
     selectCatalogMode("products");
     productStatus.textContent = message;
@@ -578,6 +601,7 @@
   function openProductForm(product = null) {
     if (!canWriteCatalog) return;
     editorStep = 1;
+    slugEditedManually = Boolean(product);
     selectCatalogMode("create");
     detailNode.replaceChildren();
     const toolbar = el("div", "mt-admin-detail-toolbar");
@@ -593,17 +617,22 @@
     populateProductCategories(product?.categoryId || "");
     if (product) {
       productForm.dataset.productId = product.id;
-      document.getElementById("adminProductFormTitle").textContent = "EDITAR PRODUTO EM RASCUNHO.";
+      productForm.dataset.originalTest = String(product.isTest === true);
+      document.getElementById("adminProductFormTitle").textContent = "Editar produto em rascunho";
       productForm.elements.name.value = product.name;
       productForm.elements.slug.value = product.slug;
       productForm.elements.description.value = product.description;
       productForm.elements.featured.checked = product.featured;
+      productForm.elements.isTest.checked = product.isTest === true;
     } else {
       productForm.reset(); delete productForm.dataset.productId; populateProductCategories();
-      document.getElementById("adminProductFormTitle").textContent = "NOVO PRODUTO EM RASCUNHO.";
+      document.getElementById("adminProductFormTitle").textContent = "Novo produto em rascunho";
     }
     productForm.elements.name.focus({ preventScroll: true });
     setEditorStep(1);
+  }
+  function slugifyName(value) {
+    return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/gu, "").toLowerCase().replace(/[^a-z0-9]+/gu, "-").replace(/^-+|-+$/gu, "").slice(0, 120);
   }
   function productError(error) {
     if (error.status === 400) return "Confira nome, slug, categoria, descrição e destaque.";
@@ -626,7 +655,10 @@
     productStatus.textContent = "Salvando produto…";
     try {
       const productId = productForm.dataset.productId;
-      await mutateCatalog(productId ? `/api/admin/products/${encodeURIComponent(productId)}` : "/api/admin/products", productId ? "PATCH" : "POST", input);
+      const isTest = Boolean(input.isTest); const productInput = { ...input }; delete productInput.isTest;
+      const saved = await mutateCatalog(productId ? `/api/admin/products/${encodeURIComponent(productId)}` : "/api/admin/products", productId ? "PATCH" : "POST", productInput);
+      const savedId = productId || saved.product?.id;
+      if (savedId && String(isTest) !== (productForm.dataset.originalTest || "false")) await mutateCatalog(`/api/admin/products/${encodeURIComponent(savedId)}/test-classification`, "POST", { requestId: crypto.randomUUID(), isTest });
       await refreshProducts();
       detailNode.replaceChildren(el("h4", "", "Detalhes do produto"), el("p", "", "Selecione um produto para consultar os dados relacionados."));
       resetProductForm(productId ? "Produto atualizado com sucesso." : "Produto criado como rascunho." );
@@ -803,24 +835,24 @@
   function mediaForm(product, media, productTrigger, onCancel) {
     const form = el("form", "mt-admin-detail-form mt-admin-media-form");
     form.noValidate = true;
-    form.innerHTML = `<h6>${media ? "EDITAR MÍDIA." : "REGISTRAR MÍDIA."}</h6>
-      ${media ? "" : '<label class="admin-description">Imagem<input name="sourceFile" type="file" accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif" required></label><div class="mt-admin-media-preview" data-media-preview hidden></div><p class="mt-admin-form-note">A chave privada será criada automaticamente pelo servidor.</p>'}
-      <label class="admin-description">Texto alternativo<input name="altText" required minlength="2" maxlength="240"></label>
-      ${media ? "" : '<label>Uso da imagem<select name="mediaType"><option value="gallery">Imagem de galeria</option><option value="cover">Capa principal</option></select></label>'}
-      <label>Ordem<input name="sortOrder" type="number" required min="0" max="100000" step="1"></label>
-      <p class="mt-admin-form-note">A imagem será enviada ao armazenamento privado e só será ativada após confirmação server-side.</p>
+    form.innerHTML = `<h6>${media ? "EDITAR MÍDIA." : "IMAGENS DO PRODUTO."}</h6>
+      ${media ? "" : '<label class="admin-description">Selecionar imagens<input name="sourceFile" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif" required></label><div class="mt-admin-media-preview" data-media-preview hidden></div><p class="mt-admin-form-note">A primeira imagem será sugerida como capa; as demais entrarão na galeria. A ordem segue a seleção.</p>'}
+      <label class="admin-description">Texto alternativo (opcional)<input name="altText" maxlength="240" placeholder="Gerado automaticamente pelo nome do arquivo"></label>
+      ${media ? "" : '<label class="admin-description">Destino inicial<select name="mediaType"><option value="cover">Primeira imagem como capa</option><option value="gallery">Somente galeria</option></select></label>'}
+      ${media ? '<label>Ordem<input name="sortOrder" type="number" required min="0" max="100000" step="1"></label>' : ''}
+      <p class="mt-admin-form-note">Cada imagem será enviada ao armazenamento privado e ativada somente após confirmação server-side.</p>
       <div class="form-actions"><button class="mt-button" type="submit">Salvar mídia</button><button type="button" data-cancel>Cancelar</button></div>`;
     if (media) {
       form.elements.altText.value = media.altText;
       form.elements.sortOrder.value = String(media.sortOrder);
     } else {
-      form.elements.sortOrder.value = "0";
+      form.elements.sortOrder && (form.elements.sortOrder.value = "0");
       form.elements.sourceFile.addEventListener("change", () => {
-        const selected = form.elements.sourceFile.files?.[0];
-        if (selected && !/\.(?:jpe?g|png|webp|avif)$/iu.test(selected.name)) { form.elements.sourceFile.value = ""; detailStatus("Selecione uma imagem JPG, PNG, WebP ou AVIF.", "error"); }
+        const selected = [...(form.elements.sourceFile.files || [])];
+        if (selected.some(file => !/\.(?:jpe?g|png|webp|avif)$/iu.test(file.name))) { form.elements.sourceFile.value = ""; detailStatus("Selecione somente imagens JPG, PNG, WebP ou AVIF.", "error"); return; }
         const preview = form.querySelector("[data-media-preview]");
-        if (!preview || !selected) { if (preview) { preview.replaceChildren(); preview.hidden = true; } return; }
-        const url = URL.createObjectURL(selected); const image = el("img", "", ""); image.src = url; image.alt = "Prévia da imagem selecionada"; image.onload = () => URL.revokeObjectURL(url); preview.replaceChildren(image); preview.hidden = false;
+        if (!preview || !selected.length) { if (preview) { preview.replaceChildren(); preview.hidden = true; } return; }
+        preview.replaceChildren(...selected.map((file, index) => { const item = el("figure", "mt-admin-media-preview-item"); const image = el("img", "", ""); const url = URL.createObjectURL(file); image.src = url; image.alt = index === 0 ? "Prévia da capa sugerida" : `Prévia da galeria ${index}`; image.onload = () => URL.revokeObjectURL(url); item.append(image, el("figcaption", "", index === 0 ? "Capa sugerida" : `Galeria ${index}`)); return item; })); preview.hidden = false;
       });
     }
     form.querySelector("[data-cancel]").addEventListener("click", onCancel);
@@ -828,22 +860,22 @@
       event.preventDefault();
       if (!form.reportValidity()) return;
       const values = new FormData(form);
-      const input = {
-        altText: String(values.get("altText") || "").normalize("NFKC").trim().replace(/\s+/gu, " "),
-        sortOrder: Number(values.get("sortOrder")),
-      };
-      if (!media) { const selected = form.elements.sourceFile.files?.[0]; if (!selected) { detailStatus("Selecione uma imagem.", "error"); return; } input.sourceName = selected.name; input.mimeType = selected.type; input.sizeBytes = selected.size; }
+      const input = { altText: String(values.get("altText") || "").normalize("NFKC").trim().replace(/\s+/gu, " "), sortOrder: Number(values.get("sortOrder") || 0) };
+      if (!media && !form.elements.sourceFile.files?.length) { detailStatus("Selecione pelo menos uma imagem.", "error"); return; }
       const submit = form.querySelector('button[type="submit"]');
       submit.disabled = true; detailStatus("Salvando mídia…");
       try {
         if (!media) {
-          const selected = form.elements.sourceFile.files?.[0];
-          const checksumSha256 = await hashFileIncrementally(selected);
-          const mediaType = form.elements.mediaType?.value || "gallery";
-          const started = await mutateCatalog(`/api/admin/products/${encodeURIComponent(product.id)}/media-uploads`, "POST", { requestId: crypto.randomUUID(), ...input, checksumSha256, mediaType });
-          await uploadMediaObject(started.put.url, started.put.headers, selected, (done, total) => detailStatus(`Enviando imagem… ${Math.round(done / total * 100)}%`));
-          await mutateCatalog(`/api/admin/media-uploads/${encodeURIComponent(started.upload.id)}/confirm`, "POST", { requestId: crypto.randomUUID() });
-          await mutateCatalog(`/api/admin/media-uploads/${encodeURIComponent(started.upload.id)}/register`, "POST", { requestId: crypto.randomUUID(), mediaType, altText: input.altText, sortOrder: input.sortOrder });
+          const selectedFiles = [...form.elements.sourceFile.files]; const destination = form.elements.mediaType?.value || "cover";
+          for (let index = 0; index < selectedFiles.length; index += 1) {
+            const selected = selectedFiles[index]; const checksumSha256 = await hashFileIncrementally(selected);
+            const mediaType = index === 0 && destination === "cover" ? "cover" : "gallery";
+            const altText = input.altText || selected.name.replace(/\.[^.]+$/u, "").replace(/[-_]+/gu, " ").trim().slice(0, 240) || `Imagem ${index + 1}`;
+            const started = await mutateCatalog(`/api/admin/products/${encodeURIComponent(product.id)}/media-uploads`, "POST", { requestId: crypto.randomUUID(), sourceName: selected.name, mimeType: selected.type, sizeBytes: selected.size, checksumSha256, mediaType, altText, sortOrder: index });
+            await uploadMediaObject(started.put.url, started.put.headers, selected, (done, total) => detailStatus(`Enviando imagem ${index + 1} de ${selectedFiles.length}… ${Math.round(done / total * 100)}%`));
+            await mutateCatalog(`/api/admin/media-uploads/${encodeURIComponent(started.upload.id)}/confirm`, "POST", { requestId: crypto.randomUUID() });
+            await mutateCatalog(`/api/admin/media-uploads/${encodeURIComponent(started.upload.id)}/register`, "POST", { requestId: crypto.randomUUID(), mediaType, altText, sortOrder: index });
+          }
         } else await mutateCatalog(`/api/admin/media/${encodeURIComponent(media.id)}`, "PATCH", input);
         await loadDetail(product.id, productTrigger);
         detailStatus(media ? "Mídia atualizada com sucesso." : "Imagem enviada e confirmada com integridade.", "success");
@@ -1148,6 +1180,24 @@
     cancel.addEventListener("click", () => { container.replaceChildren(...original); cancelAction(); });
     container.append(confirm, cancel); confirm.focus();
   }
+  function guidedDetailNavigation(sections) {
+    const nav = el("nav", "mt-admin-guided-nav"); nav.setAttribute("aria-label", "Etapas do produto");
+    const labels = ["Informações", "Imagens", "Arquivo", "Preço", "Revisão"];
+    const buttons = labels.map((labelText, index) => {
+      const button = el("button", "", `${index + 1} ${labelText}`); button.type = "button"; button.dataset.guidedStep = String(index + 1);
+      button.addEventListener("click", () => {
+        buttons.forEach(item => item.classList.toggle("is-active", item === button));
+        sections.forEach((section, sectionIndex) => { section.hidden = index > 0 && sectionIndex === 0 ? index === 1 : index === 1 ? index !== 1 : index !== 2 && index !== 4; });
+        // Informações e revisão usam o bloco de prontidão; arquivo/preço usam versões.
+        sections[0].hidden = !(index === 0 || index === 4);
+        sections[1].hidden = index !== 1;
+        sections[2].hidden = !(index === 2 || index === 3);
+      });
+      return button;
+    });
+    nav.append(...buttons); buttons[0].classList.add("is-active");
+    return nav;
+  }
   async function loadDetail(productId, trigger) {
     selectCatalogMode("detail");
     detailNode.hidden = true;
@@ -1202,7 +1252,7 @@
       summaryGrid.append(dataRow("Estado", label(product.status)), dataRow("Slug", product.slug), dataRow("Mídias", String((mediaBody.items || []).length)), dataRow("Versões", String(related.length)));
       const sections = el("div", "mt-admin-detail-sections");
       sections.append(renderReadiness(readiness, product, related, trigger), renderMediaManager(product, mediaBody.items || [], trigger), renderVersionManager(product, related, trigger));
-      detailShell.append(detailToolbar, intro, summaryGrid, sections);
+      detailShell.append(detailToolbar, intro, summaryGrid, guidedDetailNavigation([...sections.children]), sections);
       detailNode.append(detailShell);
       loadProductCover(product, cover);
       trigger.focus({ preventScroll: true });
@@ -1268,8 +1318,10 @@
   cancelCategory.addEventListener("click", () => resetCategoryForm("Edição cancelada. Nenhum dado foi alterado."));
   newProduct.addEventListener("click", () => openProductForm());
   cancelProduct.addEventListener("click", () => resetProductForm("Edição cancelada. Nenhum dado foi alterado."));
-  adminNav.forEach(button => button.addEventListener("click", () => selectAdminView(button.dataset.adminView)));
-  document.querySelector('[data-admin-view="categories"]')?.addEventListener("click", () => { selectAdminView("categories"); selectCatalogMode("categories"); });
+  adminNav.forEach(button => button.addEventListener("click", () => {
+    const view = button.dataset.adminView;
+    selectAdminView(view);
+  }));
   document.querySelectorAll("[data-admin-jump]").forEach(button => button.addEventListener("click", () => {
     const target = button.dataset.adminJump === "categories" ? "categories" : "products";
     selectAdminView(target);
@@ -1295,6 +1347,18 @@
   productSearch?.addEventListener("input", () => renderProducts(productsCache));
   productCategoryFilter?.addEventListener("change", () => renderProducts(productsCache));
   productTestFilter?.addEventListener("change", () => renderProducts(productsCache));
+  let slugEditedManually = false;
+  productForm.elements.slug?.addEventListener("input", () => { slugEditedManually = true; });
+  productForm.elements.name?.addEventListener("input", event => {
+    if (!slugEditedManually && !productForm.dataset.productId) productForm.elements.slug.value = slugifyName(event.target.value);
+  });
+  inlineNewCategory?.addEventListener("click", () => {
+    const pendingName = productForm.elements.name.value;
+    categoryForm.hidden = false;
+    selectCatalogMode("categories");
+    categoryForm.elements.name.focus({ preventScroll: true });
+    categoryStatus.textContent = pendingName ? `Crie a categoria para “${pendingName}” e depois retome o rascunho.` : "Crie a categoria e depois retome o rascunho.";
+  });
   const setProductView = view => { productView = view; productGridView?.setAttribute("aria-pressed", String(view === "grid")); productTableView?.setAttribute("aria-pressed", String(view === "table")); renderProducts(productsCache); };
   productGridView?.addEventListener("click", () => setProductView("grid"));
   productTableView?.addEventListener("click", () => setProductView("table"));
@@ -1338,6 +1402,7 @@
       slug: String(values.get("slug") || ""),
       description: String(values.get("description") || "").normalize("NFKC").replace(/\r\n?/gu, "\n").trim(),
       featured: values.get("featured") === "on",
+      isTest: values.get("isTest") === "on",
     }, productForm.querySelector('button[type="submit"]'));
   });
   editorSteps?.addEventListener("click", event => {

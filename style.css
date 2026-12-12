@@ -2466,6 +2466,65 @@ body.admin-context main{padding-top:0}
 #page-admin .mt-admin-version-card { margin-top:12px; padding:16px; border:1px solid #3b3441; background:#141217; min-width:0; }
 #page-admin .mt-admin-version-card__title { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
 #page-admin .mt-admin-version-card__title strong { color:var(--text); overflow-wrap:anywhere; }
+#page-admin .mt-admin-guided-nav { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; padding:8px; border:1px solid var(--line); background:#121015; }
+#page-admin .mt-admin-guided-nav button { min-height:38px; padding:8px 12px; border:1px solid #45334e; border-radius:3px; background:#1a1520; color:var(--muted); cursor:pointer; }
+#page-admin .mt-admin-guided-nav button.is-active { border-color:var(--purple); background:#321342; color:var(--text); }
+#page-admin .mt-admin-inline-action { margin-top:6px; width:max-content; padding:5px 8px; border:1px solid var(--mt-purple-45); background:transparent; color:var(--lilac); cursor:pointer; }
+#page-admin .mt-admin-media-preview { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:10px; margin-top:10px; }
+#page-admin .mt-admin-media-preview-item { margin:0; border:1px solid #45334e; background:#111016; }
+#page-admin .mt-admin-media-preview-item img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; }
+#page-admin .mt-admin-media-preview-item figcaption { padding:6px; color:var(--muted); font-size:.68rem; text-align:center; }
+#page-admin .mt-admin-build-marker { display:block; margin-top:6px; color:#74647d; font-size:.58rem; letter-spacing:.08em; }
+#page-admin .mt-admin-products-hero{background:#101014;border-color:#30303b}
+#page-admin .mt-admin-list-head{padding:16px 18px;background:#18181f;border:1px solid #30303b;border-radius:8px 8px 0 0}
+#page-admin .mt-admin-list-head h3{font-size:.8rem;letter-spacing:.08em;color:#f4f4f5}
+#page-admin .mt-admin-product-filters{padding:12px;background:#18181f;border:1px solid #30303b;border-top:0}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card{border-color:#30303b;background:#18181f;border-radius:6px;transform:none}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card:hover{background:#22222c;border-color:#57515f}
+#page-admin .mt-admin-product-card__file{color:#a1a1aa;font-size:.65rem}
+
+/* Admin v3: standalone commercial workspace */
+#page-admin{background:#101014;color:#f4f4f5}
+#page-admin .mt-admin-app{display:block;min-height:100vh}
+#page-admin .mt-admin-topbar{position:sticky;top:0;z-index:5;height:68px;padding:12px 32px;background:#18181f;border-bottom:1px solid #30303b}
+#page-admin .mt-admin-topbar__brand img{width:104px;height:36px}
+#page-admin .mt-admin-topbar h1{font-size:1rem;letter-spacing:.01em;font-weight:600}
+#page-admin .mt-admin-topbar .mt-overline{font-size:.55rem;color:#a1a1aa}
+#page-admin .mt-shell.mt-admin{display:grid;grid-template-columns:232px minmax(0,1fr);gap:0;max-width:none;width:100%;padding:0}
+#page-admin #adminAuthorizedContent{display:contents}
+#page-admin .mt-admin-nav{position:sticky;top:68px;height:calc(100vh - 68px);align-self:start;display:flex;flex-direction:column;gap:3px;padding:24px 14px;background:#18181f;border-right:1px solid #30303b}
+#page-admin .mt-admin-nav-label{margin:17px 10px 6px;font-size:.58rem;color:#71717a;letter-spacing:.16em}
+#page-admin .mt-admin-nav button{display:flex;align-items:center;min-height:42px;padding:10px 12px;border:0;border-radius:6px;background:transparent;color:#a1a1aa;text-align:left;font-size:.78rem}
+#page-admin .mt-admin-nav button:hover,#page-admin .mt-admin-nav button:focus-visible{background:#22222c;color:#f4f4f5}
+#page-admin .mt-admin-nav button.is-active{background:#2b1738;color:#fff;box-shadow:inset 2px 0 #a432dc}
+#page-admin .mt-admin-sidebar-note{margin-top:auto;padding:16px 10px 4px;border-top:1px solid #30303b;color:#a1a1aa;font-size:.68rem}
+#page-admin .mt-admin-view{grid-column:2;min-width:0;padding:38px clamp(24px,4vw,64px) 72px}
+#page-admin .mt-admin-products-hero{border:0;background:transparent;padding:0 0 22px;margin:0 0 22px}
+#page-admin .mt-admin-products-hero h3{font-size:clamp(1.8rem,3vw,2.5rem);letter-spacing:-.035em}
+#page-admin .mt-admin-connected{border:0;background:transparent;padding:0}
+#page-admin .mt-admin-list-head{display:none}
+#page-admin .mt-admin-summary{display:none}
+#page-admin .mt-admin-connected__layout{display:block}
+#page-admin .mt-admin-catalog-column{width:100%}
+#page-admin .mt-admin-category-heading{display:none}
+#page-admin .mt-admin-product-heading{display:flex;align-items:center;margin:0 0 10px;padding:0;border:0}
+#page-admin .mt-admin-product-heading h4{font-size:1rem;font-weight:600}
+#page-admin .mt-admin-product-filters{display:grid;grid-template-columns:minmax(240px,1fr) repeat(3,minmax(130px,180px)) auto;gap:10px;align-items:end;padding:14px;background:#18181f;border:1px solid #30303b;border-radius:8px;margin-bottom:14px}
+#page-admin .mt-admin-product-filters label{font-size:.65rem;color:#a1a1aa}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card{grid-template-columns:88px minmax(180px,2fr) minmax(110px,1fr) minmax(100px,1fr) auto;min-height:82px;align-items:center;padding:0;border-radius:7px}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card__media{min-height:82px;border-radius:7px 0 0 7px}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card__body{display:grid;grid-template-columns:1.4fr .8fr;grid-template-rows:auto auto;gap:5px 14px;padding:12px 16px}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card__body h4{grid-column:1/-1;font-size:.82rem}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card__body p{display:none}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card__meta{grid-column:1/-1;min-height:0}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-open{grid-column:5;grid-row:1;padding:9px 14px;margin:0 14px 0 0;width:auto}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card__actions{display:none}
+#page-admin #adminDatabaseDetail{padding:0;border:0;background:transparent}
+#page-admin .mt-admin-product-detail-shell{max-width:1080px;margin:auto}
+#page-admin .mt-admin-guided-nav{position:sticky;top:84px;z-index:3;background:#18181f;border:1px solid #30303b;border-radius:8px;padding:6px;margin:0 0 20px}
+#page-admin .mt-admin-guided-nav button{flex:1;border:0;border-radius:5px;background:transparent;color:#a1a1aa}
+#page-admin .mt-admin-guided-nav button.is-active{background:#a432dc;color:#fff}
+@media(max-width:900px){#page-admin .mt-shell.mt-admin{grid-template-columns:1fr}#page-admin .mt-admin-nav{position:static;height:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-right:0;border-bottom:1px solid #30303b}#page-admin .mt-admin-sidebar-note{grid-column:1/-1;margin-top:8px}#page-admin .mt-admin-view{grid-column:1;padding:26px 18px 56px}#page-admin .mt-admin-product-filters{grid-template-columns:1fr 1fr}#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card{grid-template-columns:72px minmax(0,1fr)}#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-open{grid-column:2;grid-row:2;margin:0 12px 10px 0;width:max-content}}
 #page-admin .mt-admin-version-card__title span,#page-admin .mt-admin-version-card > p,#page-admin .mt-admin-version-dates { color:var(--muted); font-size:.74rem; line-height:1.6; overflow-wrap:anywhere; }
 #page-admin .mt-admin-version-card > .mt-admin-read-actions { margin-top:12px; }
 #page-admin .mt-admin-price-heading { margin-top:18px; padding-top:16px; border-top:1px solid var(--line); }
@@ -4062,4 +4121,156 @@ body:has(#content > :is(#page-cadastro,#page-confirmar-email,#page-login,#page-c
 @media (min-width:761px) and (max-width:980px){
   #page-admin .mt-admin-detail-hero{grid-template-columns:180px minmax(0,1fr);gap:16px;padding:16px}
   #page-admin .mt-admin-detail-hero__copy h4{font-size:clamp(1.35rem,3.5vw,2rem)}
+}
+
+/* v20261212.1: keep one shell geometry and isolate the commercial grid from
+   the compact table layout.  The two modes share markup but never layout
+   rules, preventing narrow columns and clipped actions in the card view. */
+#page-admin .mt-admin-app{width:100%;min-width:0;overflow-x:hidden}
+#page-admin .mt-shell.mt-admin,
+#page-admin.admin-products-active .mt-admin{width:100%;max-width:none;margin:0;padding-inline:0}
+#page-admin .mt-admin-topbar__brand{overflow:visible}
+#page-admin .mt-admin-topbar__brand>div{min-width:0;overflow:visible}
+#page-admin .mt-admin-topbar .mt-overline{display:block;white-space:nowrap;overflow:visible}
+#page-admin .mt-admin-nav button small{margin-left:auto;padding-left:10px;white-space:nowrap}
+#page-admin .mt-admin-view h3,#page-admin .mt-admin-view h4,#page-admin .mt-admin-view h5{font-family:var(--body);letter-spacing:-.018em}
+#page-admin .mt-admin-overview-copy h3{font-size:clamp(1.7rem,3vw,2.4rem);line-height:1.08}
+
+#page-admin #adminDatabaseProducts[data-view="grid"]{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+  gap:16px;
+  width:100%;
+  align-items:stretch;
+}
+#page-admin #adminDatabaseProducts[data-view="grid"] .mt-admin-product-card{
+  display:flex;
+  flex-direction:column;
+  grid-template-columns:none;
+  min-width:0;
+  min-height:360px;
+  overflow:hidden;
+}
+#page-admin #adminDatabaseProducts[data-view="grid"] .mt-admin-product-card__media{
+  flex:0 0 auto;
+  width:100%;
+  min-height:160px;
+  max-height:220px;
+  aspect-ratio:16/9;
+}
+#page-admin #adminDatabaseProducts[data-view="grid"] .mt-admin-product-card__body{
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-width:0;
+  padding:16px;
+  gap:10px;
+}
+#page-admin #adminDatabaseProducts[data-view="grid"] .mt-admin-product-card__body h4{
+  min-width:0;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  font-size:1rem;
+  line-height:1.3;
+}
+#page-admin #adminDatabaseProducts[data-view="grid"] .mt-admin-product-card__body p{
+  min-width:0;
+  min-height:2.7em;
+  overflow-wrap:anywhere;
+}
+#page-admin #adminDatabaseProducts[data-view="grid"] .mt-admin-product-card__actions{
+  display:flex;
+  flex:0 0 auto;
+  gap:8px;
+  padding:0 16px 16px;
+}
+#page-admin #adminDatabaseProducts[data-view="grid"] .mt-admin-product-open{margin-top:auto}
+
+#page-admin #adminDatabaseProducts[data-view="table"]{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:8px;
+}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card{
+  display:grid;
+  grid-template-columns:88px minmax(180px,2fr) minmax(110px,1fr) minmax(100px,1fr) auto;
+  min-width:0;
+  min-height:82px;
+  align-items:center;
+}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card__body{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  min-width:0;
+  gap:5px 14px;
+  padding:12px 16px;
+}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card__body h4{grid-column:1/-1;min-width:0;font-size:.86rem}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card__body p{display:none}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card__meta{grid-column:1/-1;min-width:0}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card__actions{display:none}
+@media(max-width:900px){
+  #page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card{grid-template-columns:72px minmax(0,1fr)}
+}
+@media(max-width:760px){
+  #page-admin #adminDatabaseProducts[data-view="grid"]{grid-template-columns:1fr}
+  #page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card{grid-template-columns:72px minmax(0,1fr)}
+  #page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-card__actions{display:flex;grid-column:1/-1;padding:0 16px 14px}
+}
+
+/* v20261212.2: independent product-card component.  It deliberately does
+   not share the table row class so browser-computed flex/grid rules cannot
+   turn a card into a horizontal row. */
+#page-admin #adminDatabaseProducts[data-view="grid"] .mt-admin-product-grid-card{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  min-height:360px;
+  overflow:hidden;
+  border:1px solid #302a36;
+  border-radius:8px;
+  background:#141217;
+  transition:border-color .18s ease,transform .18s ease,background-color .18s ease;
+}
+#page-admin #adminDatabaseProducts[data-view="grid"] .mt-admin-product-grid-card:hover{border-color:#a432dc;background:#19141e;transform:translateY(-2px)}
+#page-admin .mt-admin-product-grid-card__media{display:grid;place-items:center;width:100%;min-height:170px;aspect-ratio:16/9;overflow:hidden;background:#17141b;color:#817686;font-size:.72rem;letter-spacing:.03em}
+#page-admin .mt-admin-product-grid-card__media img{display:block;width:100%;height:100%;object-fit:contain;background:#17141b}
+#page-admin .mt-admin-product-grid-card__content{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;gap:10px;padding:16px}
+#page-admin .mt-admin-product-grid-card__content h4{margin:0;min-width:0;color:#fff;font-size:1.02rem;line-height:1.3;overflow-wrap:anywhere;word-break:normal}
+#page-admin .mt-admin-product-grid-card__content p{display:-webkit-box;margin:0;min-height:2.7em;overflow:hidden;color:#a7a0ac;font-size:.78rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#page-admin .mt-admin-product-grid-card .mt-admin-product-card__meta{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0;min-height:24px}
+#page-admin .mt-admin-product-grid-card .mt-admin-product-card__actions{display:flex;flex:0 0 auto;gap:8px;padding:0 16px 16px}
+#page-admin .mt-admin-product-grid-card .mt-admin-product-open{margin-top:auto;min-height:40px}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-table-row{display:grid;grid-template-columns:88px minmax(0,1fr) auto;min-width:0;min-height:82px;align-items:center;overflow:hidden;border:1px solid #30303b;border-radius:7px;background:#18181f}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-table-row__media{display:grid;place-items:center;width:88px;height:82px;overflow:hidden;background:#17141b;color:#817686;font-size:.65rem;text-align:center}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-table-row__media img{display:block;width:100%;height:100%;object-fit:contain}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-table-row__content{display:grid;grid-template-columns:minmax(0,1fr) auto;min-width:0;gap:5px 14px;padding:12px 16px}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-table-row__content h4{grid-column:1/-1;min-width:0;margin:0;color:#fff;font-size:.86rem;overflow-wrap:anywhere}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-table-row .mt-admin-product-card__meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+#page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-table-row .mt-admin-product-card__actions{display:flex;gap:8px;padding:12px 16px}
+
+/* Compact, single-row toolbar that collapses cleanly on narrow screens. */
+#page-admin.admin-products-active #adminCatalogColumn[data-catalog-mode="products"] .mt-admin-product-filters{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(130px,1fr)) auto;align-items:end;gap:8px;margin:0 0 18px;padding:10px 12px;border:1px solid #302a36;border-radius:7px;background:#151219}
+#page-admin.admin-products-active #adminCatalogColumn[data-catalog-mode="products"] .mt-admin-product-filters label{min-width:0;gap:5px;font-size:.66rem;letter-spacing:.02em}
+#page-admin.admin-products-active #adminCatalogColumn[data-catalog-mode="products"] .mt-admin-product-filters input,#page-admin.admin-products-active #adminCatalogColumn[data-catalog-mode="products"] .mt-admin-product-filters select,#page-admin .mt-admin-select-trigger{min-height:38px;padding:8px 11px;font-size:.76rem}
+#page-admin.admin-products-active #adminCatalogColumn[data-catalog-mode="products"] .mt-admin-product-filters label:first-child::before{top:31px;bottom:auto;left:13px;font-size:1rem;line-height:1;z-index:1}
+#page-admin.admin-products-active #adminCatalogColumn[data-catalog-mode="products"] .mt-admin-product-filters label:first-child input{padding-left:36px}
+#page-admin .mt-admin-view h3,#page-admin .mt-admin-view h4,#page-admin .mt-admin-view h5{font-family:var(--body);font-weight:600;letter-spacing:-.012em;text-transform:none}
+#page-admin .mt-admin-view h3{font-size:clamp(1.7rem,3vw,2.55rem);line-height:1.12}
+#page-admin .mt-admin-view h4{font-size:1.15rem;line-height:1.25}
+#page-admin .mt-admin-view h5{font-size:1rem;line-height:1.25}
+#page-admin .mt-admin-topbar{min-height:82px;padding-block:20px 22px;overflow:visible}
+#page-admin .mt-admin-topbar__brand{align-items:flex-start;padding-top:2px}
+#page-admin .mt-admin-topbar__brand>div{padding-top:1px}
+#page-admin .mt-admin-topbar .mt-overline{line-height:1.35;letter-spacing:.12em}
+#page-admin .mt-admin-nav button{display:flex;align-items:center;gap:2px;min-height:42px;line-height:1.2}
+#page-admin .mt-admin-nav button small{display:inline-block;margin-left:auto;padding-left:12px;white-space:nowrap;line-height:1.2}
+@media(max-width:1100px){#page-admin.admin-products-active #adminCatalogColumn[data-catalog-mode="products"] .mt-admin-product-filters{grid-template-columns:minmax(180px,2fr) repeat(2,minmax(120px,1fr)) auto}.mt-admin-product-filters label:nth-of-type(4){grid-column:span 1}}
+@media(max-width:760px){
+  #page-admin.admin-products-active #adminCatalogColumn[data-catalog-mode="products"] .mt-admin-product-filters{grid-template-columns:1fr 1fr;align-items:stretch}
+  #page-admin.admin-products-active #adminCatalogColumn[data-catalog-mode="products"] .mt-admin-product-filters label:first-child{grid-column:1/-1}
+  #page-admin .mt-admin-view h3{font-size:1.8rem}
+  #page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-table-row{grid-template-columns:72px minmax(0,1fr)}
+  #page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-table-row__media{width:72px;height:72px}
+  #page-admin #adminDatabaseProducts[data-view="table"] .mt-admin-product-table-row .mt-admin-product-card__actions{grid-column:1/-1;padding:0 12px 12px}
 }

@@ -10,7 +10,7 @@
       content="Roupas, uniformes e texturização para FiveM. Conheça os projetos da MT Studio, explore o catálogo 3D e crie com a gente."
     />
     <meta name="theme-color" content="#080808" />
-    <link rel="stylesheet" href="style.css?v=20261026-admin-refinement" />
+    <link rel="stylesheet" href="style.css?v=20261212.3" />
     <link
       href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;500;600;700;800;900&display=swap"
       rel="stylesheet"
@@ -851,7 +851,7 @@
         </div>
       </section>
 
-      <section id="page-admin" class="page">
+      <section id="page-admin" class="page" data-mt-frontend-version="v20261212.3">
         <div class="mt-admin-app">
           <header class="mt-admin-topbar"><div class="mt-admin-topbar__brand"><img src="assets/brand/signature.svg" alt="MT Studio"><div><span class="mt-overline">Área restrita</span><h1>Painel administrativo</h1></div></div><a class="mt-admin-store-link" href="#loja" data-page-link="loja">Voltar à loja <span aria-hidden="true">↗</span></a></header>
         <div class="mt-shell mt-admin">
@@ -874,10 +874,10 @@
             <button type="button" disabled aria-disabled="true"><span class="mt-admin-nav-symbol">▥</span>Relatórios <small>Em breve</small></button>
             <button type="button" disabled aria-disabled="true"><span class="mt-admin-nav-symbol">≡</span>Histórico <small>Em breve</small></button>
             <button type="button" disabled aria-disabled="true"><span class="mt-admin-nav-symbol">⚙</span>Configurações <small>Em breve</small></button>
-            <span class="mt-admin-sidebar-note">Equipe autorizada · <span id="adminRoleLabel">Equipe</span></span>
+            <span class="mt-admin-sidebar-note">Equipe autorizada · <span id="adminRoleLabel">Equipe</span><small class="mt-admin-build-marker">v20261212.3</small></span>
           </nav>
           <section id="admin-panel-overview" class="mt-admin-view is-active" data-admin-panel="overview" role="tabpanel" aria-labelledby="admin-view-overview">
-            <div class="mt-admin-overview-copy"><span class="mt-overline">Operação comercial</span><h3>VISÃO GERAL.</h3><p>Indicadores carregados do catálogo conectado. Nenhum número é estimado.</p></div>
+            <div class="mt-admin-overview-copy"><span class="mt-overline">Operação comercial</span><h3>Visão geral</h3><p>Indicadores carregados do catálogo conectado. Nenhum número é estimado.</p></div>
             <div id="adminOverviewCards" class="mt-admin-overview-cards"></div>
             <div class="mt-admin-overview-lower">
               <section class="mt-admin-overview-panel"><div class="mt-admin-panel-heading"><div><span class="mt-overline">Acesso rápido</span><h4>Operações do catálogo</h4></div></div><div class="mt-admin-shortcuts"><button type="button" data-admin-jump="products">Ver produtos <span aria-hidden="true">→</span></button><button type="button" data-admin-jump="categories">Gerenciar categorias <span aria-hidden="true">→</span></button></div></section>
@@ -889,7 +889,7 @@
           <section class="mt-admin-connected" aria-labelledby="adminConnectedTitle">
             <div class="mt-admin-list-head">
               <span class="mt-overline">Banco comercial</span>
-              <h3 id="adminConnectedTitle">CATÁLOGO CONECTADO.</h3>
+              <h3 id="adminConnectedTitle">Catálogo conectado</h3>
               <p>Gestão do catálogo comercial conforme as permissões da equipe. Categorias e produtos em rascunho são mantidos no PostgreSQL.</p>
             </div>
             <div id="adminConnectedSummary" class="mt-admin-summary" aria-live="polite"></div>
@@ -900,7 +900,7 @@
                   <div class="mt-admin-heading-actions"><button id="adminBackToProducts" type="button">Voltar aos produtos</button><button id="adminNewCategory" type="button" hidden>Nova categoria</button></div>
                 </div>
                 <form id="adminCategoryForm" class="mt-admin-category-form" hidden novalidate>
-                  <h5 id="adminCategoryFormTitle">NOVA CATEGORIA.</h5>
+                  <h5 id="adminCategoryFormTitle">Nova categoria</h5>
                   <label>Nome<input name="name" required minlength="2" maxlength="80" /></label>
                   <label>Slug<input name="slug" required minlength="2" maxlength="120" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" /></label>
                   <label>Ordem<input name="sortOrder" type="number" min="0" max="100000" step="1" required value="0" /></label>
@@ -913,12 +913,12 @@
                 <div class="mt-admin-read-heading mt-admin-product-heading"><h4>Produtos comerciais</h4></div>
                 <div class="mt-admin-product-filters"><label>Pesquisar produtos<input id="adminProductSearch" type="search" placeholder="Nome do produto" autocomplete="off"></label><label class="mt-admin-status-field">Estado<select id="adminProductStatusFilter" class="mt-admin-native-select" tabindex="-1" aria-hidden="true"><option value="all">Todos</option><option value="draft">Rascunho</option><option value="published">Publicado</option><option value="unpublished">Despublicado</option><option value="archived">Arquivado</option></select><button id="adminProductStatusTrigger" class="mt-admin-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">Todos <span aria-hidden="true">⌄</span></button><div id="adminProductStatusMenu" class="mt-admin-select-menu" role="listbox" aria-label="Filtrar por estado" hidden><button type="button" role="option" data-status-value="all" aria-selected="true">Todos</button><button type="button" role="option" data-status-value="draft" aria-selected="false">Rascunho</button><button type="button" role="option" data-status-value="published" aria-selected="false">Publicado</button><button type="button" role="option" data-status-value="unpublished" aria-selected="false">Despublicado</button><button type="button" role="option" data-status-value="archived" aria-selected="false">Arquivado</button></div></label><label>Categoria<select id="adminProductCategoryFilter"><option value="all">Todas as categorias</option></select></label><label>Classificação<select id="adminProductTestFilter"><option value="commercial">Comerciais</option><option value="all">Todos</option><option value="test">Somente testes</option></select></label><div class="mt-admin-view-toggle" role="group" aria-label="Modo de visualização"><button id="adminProductGridView" type="button" aria-pressed="true">Grade</button><button id="adminProductTableView" type="button" aria-pressed="false">Tabela</button></div></div>
                 <form id="adminProductForm" class="mt-admin-product-form" hidden novalidate>
-                  <nav id="adminEditorSteps" class="mt-admin-editor-steps" aria-label="Etapas do produto"><button type="button" class="is-active" data-editor-step="1">1 Informações</button><button type="button" data-editor-step="2">2 Imagens</button><button type="button" data-editor-step="3">3 Arquivos</button><button type="button" data-editor-step="4">4 Preço</button><button type="button" data-editor-step="5">5 Revisão</button></nav><p id="adminEditorStepStatus" class="mt-admin-form-note" role="status" aria-live="polite"></p><h5 id="adminProductFormTitle">NOVO PRODUTO EM RASCUNHO.</h5>
+                  <nav id="adminEditorSteps" class="mt-admin-editor-steps" aria-label="Etapas do produto"><button type="button" class="is-active" data-editor-step="1">1 Informações</button><button type="button" data-editor-step="2">2 Imagens</button><button type="button" data-editor-step="3">3 Arquivos</button><button type="button" data-editor-step="4">4 Preço</button><button type="button" data-editor-step="5">5 Revisão</button></nav><p id="adminEditorStepStatus" class="mt-admin-form-note" role="status" aria-live="polite"></p><h5 id="adminProductFormTitle">Novo produto em rascunho</h5>
                   <p class="mt-admin-form-note">Produtos novos são criados exclusivamente como rascunho.</p>
                   <label>Nome<input name="name" required minlength="2" maxlength="120" /></label>
-                  <label class="admin-description">Categoria<select name="categoryId" required></select></label>
+                  <label class="admin-description">Categoria<select name="categoryId" required></select><button id="adminInlineNewCategory" type="button" class="mt-admin-inline-action">+ Criar categoria</button></label>
                   <label class="admin-description">Descrição<textarea name="description" required minlength="1" maxlength="5000" rows="5"></textarea></label>
-                  <details class="mt-admin-advanced-fields"><summary>Opções avançadas</summary><label>Slug<input name="slug" required minlength="2" maxlength="120" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" /></label><label class="mt-admin-check"><input name="featured" type="checkbox" /> Destacar na futura vitrine</label></details>
+                  <details class="mt-admin-advanced-fields"><summary>Opções avançadas</summary><label>Slug<input name="slug" required minlength="2" maxlength="120" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" /></label><label class="mt-admin-check"><input name="featured" type="checkbox" /> Destacar na futura vitrine</label><label class="mt-admin-check"><input name="isTest" type="checkbox" /> Produto de teste (bloqueado na vitrine e no checkout)</label></details>
                   <div class="form-actions"><button class="mt-button" type="submit">Salvar rascunho</button><button id="adminCancelProduct" type="button">Cancelar</button></div>
                 </form>
                 <p id="adminProductStatus" role="status" aria-live="polite"></p>
@@ -931,13 +931,13 @@
             </div>
           </section>
           </section>
-          <section id="admin-panel-orders" class="mt-admin-view mt-admin-placeholder" data-admin-panel="orders" role="tabpanel" aria-labelledby="admin-view-orders" hidden><span class="mt-overline">Operação comercial</span><h3>PEDIDOS.</h3><p>A consulta de pedidos será integrada nesta área. Nenhuma ação financeira está disponível aqui ainda.</p></section>
-          <section id="admin-panel-customers" class="mt-admin-view mt-admin-placeholder" data-admin-panel="customers" role="tabpanel" aria-labelledby="admin-view-customers" hidden><span class="mt-overline">Relacionamento</span><h3>CLIENTES.</h3><p>A consulta de clientes ainda não está disponível no painel reformulado.</p></section>
-          <section id="admin-panel-commissions" class="mt-admin-view mt-admin-placeholder" data-admin-panel="commissions" role="tabpanel" aria-labelledby="admin-view-commissions" hidden><span class="mt-overline">Atendimento</span><h3>ENCOMENDAS.</h3><p>Encomendas personalizadas continuam sendo tratadas pelo Discord da MT STUDIO.</p></section>
+          <section id="admin-panel-orders" class="mt-admin-view mt-admin-placeholder" data-admin-panel="orders" role="tabpanel" aria-labelledby="admin-view-orders" hidden><span class="mt-overline">Operação comercial</span><h3>Pedidos</h3><p>A consulta de pedidos será integrada nesta área. Nenhuma ação financeira está disponível aqui ainda.</p></section>
+          <section id="admin-panel-customers" class="mt-admin-view mt-admin-placeholder" data-admin-panel="customers" role="tabpanel" aria-labelledby="admin-view-customers" hidden><span class="mt-overline">Relacionamento</span><h3>Clientes</h3><p>A consulta de clientes ainda não está disponível no painel reformulado.</p></section>
+          <section id="admin-panel-commissions" class="mt-admin-view mt-admin-placeholder" data-admin-panel="commissions" role="tabpanel" aria-labelledby="admin-view-commissions" hidden><span class="mt-overline">Atendimento</span><h3>Encomendas</h3><p>Encomendas personalizadas continuam sendo tratadas pelo Discord da MT STUDIO.</p></section>
           <section class="mt-admin-local" aria-labelledby="adminLocalTitle" hidden>
           <div class="mt-admin-list-head">
             <span class="mt-overline">Legado local</span>
-            <h3 id="adminLocalTitle">RASCUNHOS DESTE NAVEGADOR.</h3>
+            <h3 id="adminLocalTitle">Rascunhos deste navegador</h3>
             <p>Separados do banco comercial. Continuam editáveis e exportáveis somente neste dispositivo.</p>
           </div>
           <p class="mt-admin-note">
@@ -947,7 +947,7 @@
           </p>
           <div class="mt-admin-summary"><div><strong id="adminProductCount">0</strong><span>Produtos locais</span></div><div><strong id="adminFeaturedCount">0</strong><span>Em destaque</span></div><a class="mt-button mt-button--outline" href="#loja" data-page-link="loja">Ver prévia da loja ↗</a></div>
           <form id="mtProductForm" class="mt-admin-form">
-            <h3 id="productFormTitle">ADICIONAR PRODUTO.</h3>
+            <h3 id="productFormTitle">Adicionar produto</h3>
             <label
               >Nome do produto<input
                 name="name"
@@ -1006,7 +1006,7 @@
             </div>
             <p id="draftStatus" role="status"></p>
           </form>
-          <div class="mt-admin-list-head"><h3>SEUS PRODUTOS.</h3><p>Edite, organize e exporte seus rascunhos.</p></div>
+          <div class="mt-admin-list-head"><h3>Seus produtos</h3><p>Edite, organize e exporte seus rascunhos.</p></div>
           <div class="mt-admin-actions">
             <button id="mtExportProducts" type="button">Exportar JSON</button
             ><label class="mt-admin-import"
@@ -1201,7 +1201,7 @@
     <script src="background-composition.js?v=20261006-global-surface" defer></script>
     <script src="intro.js?v=20261005-intro-tag-painted" defer></script>
     <script src="mt-store-drafts.js?v=20261005-loja-slots" defer></script>
-    <script src="admin-connected.js?v=20261211-cover-diagnostic-1" defer></script>
+    <script src="admin-connected.js?v=20261212.3" defer></script>
     <script src="commerce-ui.js?v=20261026-commerce-flow" defer></script>
     <script type="module" src="app.js?v=20261004-grupo7d"></script>
   </body>
