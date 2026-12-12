@@ -165,6 +165,20 @@ export function createApp(
   });
 
   app.post(
+    "/api/admin/products/:id/test-classification",
+    protectMutation(environment),
+    requireStaff(sessions, adminGateway, ["catalog:write"]),
+    async (context) => {
+      const productId = identifierSchema.safeParse(context.req.param("id"));
+      const input = z.object({ requestId: identifierSchema, isTest: z.boolean() }).strict().safeParse(await safeJson(context));
+      if (!productId.success || !input.success) return context.json({ error: "invalid_test_classification" }, 400);
+      if (!adminGateway.setProductTestClassification) return context.json({ error: "test_classification_unavailable" }, 503);
+      try { return context.json({ product: await adminGateway.setProductTestClassification(context.get("user").id, input.data.requestId, productId.data, input.data.isTest) }); }
+      catch (error) { return adminErrorResponse(context, error); }
+    },
+  );
+
+  app.post(
     "/api/admin/categories",
     protectMutation(environment),
     requireStaff(sessions, adminGateway, ["catalog:write"]),

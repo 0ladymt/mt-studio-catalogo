@@ -151,6 +151,9 @@ export function createAdminSupabaseGateway(environment: ApiEnvironment): AdminGa
         p_description: input.description, p_featured: input.featured,
       });
     },
+    async setProductTestClassification(actorUserId, requestId, productId, isTest) {
+      return productRpc(rpc, "admin_set_product_test_classification", { p_actor_user_id: actorUserId, p_request_id: requestId, p_product_id: productId, p_is_test: isTest });
+    },
 
     async archiveDraftProduct(actorUserId, requestId, productId) {
       return productRpc(rpc, "admin_archive_draft_product", {
@@ -251,6 +254,7 @@ export function unavailableAdminGateway(): AdminGateway {
     getProduct: unavailable,
     createDraftProduct: unavailable,
     updateDraftProduct: unavailable,
+  setProductTestClassification: unavailable,
     archiveDraftProduct: unavailable,
     deleteDraftProduct: unavailable,
     listVersions: unavailable,
